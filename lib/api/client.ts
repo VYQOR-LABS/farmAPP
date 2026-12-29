@@ -1,0 +1,54 @@
+import type {
+  AuthResult, ChangePasswordRequest, DashboardFigures, Driver, Farmer, ForgotPasswordRequest, Job, LoginRequest,
+  OneTimeCodeRequest, Owner, OwnerRegistration, RateCard, ResetPasswordRequest, Sacco, SaccoRegistration,
+  Tractor, User, VerifyCodeRequest,
+} from '../types';
+
+export interface FarmApiClient {
+  login(request: LoginRequest): Promise<AuthResult>;
+  registerSacco(request: SaccoRegistration): Promise<AuthResult>;
+  registerOwner(request: OwnerRegistration): Promise<AuthResult>;
+  sendOneTimeCode(request: OneTimeCodeRequest): Promise<{ sent: boolean }>;
+  verifyOneTimeCode(request: VerifyCodeRequest): Promise<{ verified: boolean }>;
+  forgotPassword(request: ForgotPasswordRequest): Promise<{ message: string }>;
+  resetPassword(request: ResetPasswordRequest): Promise<{ message: string }>;
+  changePassword(request: ChangePasswordRequest): Promise<{ changed: boolean; mustChangePassword: boolean }>;
+  getCurrentUser(): Promise<User | null>;
+  refreshSession(refreshToken: string): Promise<AuthResult>;
+  logout(refreshToken: string): Promise<{ loggedOut: boolean }>;
+
+  listSaccoFarmers(saccoId: string, search?: string): Promise<Farmer[]>;
+  registerFarmer(input: Omit<Farmer, 'id' | 'active'>): Promise<Farmer>;
+  updateFarmer(id: string, input: Partial<Farmer>): Promise<Farmer>;
+  deactivateFarmer(id: string): Promise<{ deactivated: boolean }>;
+  listSaccoOwners(saccoId: string): Promise<Owner[]>;
+  approveOwner(id: string): Promise<Owner>;
+  rejectOwner(id: string): Promise<Owner>;
+  suspendOwner(id: string): Promise<Owner>;
+  listSaccoJobs(saccoId: string, filters?: { date?: string; status?: string }): Promise<Job[]>;
+  getSaccoDashboard(saccoId: string): Promise<DashboardFigures>;
+
+  listOwnerTractors(ownerId: string): Promise<Tractor[]>;
+  createTractor(input: Omit<Tractor, 'id' | 'active'>): Promise<Tractor>;
+  updateTractor(id: string, input: Partial<Tractor>): Promise<Tractor>;
+  deactivateTractor(id: string): Promise<{ deactivated: boolean }>;
+  listOwnerDrivers(ownerId: string): Promise<Driver[]>;
+  createDriver(input: Omit<Driver, 'id' | 'active' | 'mustChangePassword'>): Promise<Driver>;
+  updateDriver(id: string, input: Partial<Driver>): Promise<Driver>;
+  deactivateDriver(id: string): Promise<{ deactivated: boolean }>;
+  assignDriver(driverId: string, tractorId: string): Promise<Driver>;
+  unassignDriver(driverId: string): Promise<Driver>;
+  listOwnerJobs(ownerId: string, filters?: { tractorId?: string; driverId?: string; date?: string }): Promise<Job[]>;
+  getOwnerDashboard(ownerId: string): Promise<DashboardFigures>;
+
+  listAvailableFarmers(driverId: string, search?: string): Promise<Farmer[]>;
+  listDriverTractors(driverId: string): Promise<Tractor[]>;
+  getRateCard(): Promise<RateCard>;
+  createAndPromptJob(input: { driverId: string; tractorId: string; farmerPhone: string; acres: number; idempotencyKey?: string }): Promise<import('../types').CreateJobPaymentResult>;
+  getPaymentStatus(paymentId: string): Promise<import('../types').PaymentStatusResult>;
+  getJobStatus(jobId: string): Promise<Job>;
+  listTodayJobs(driverId: string): Promise<Job[]>;
+  getJobSplit(jobId: string): Promise<{ job: Job; split: Job['split'] }>;
+  rePromptJob(jobId: string): Promise<Job>;
+  listRegisteredSaccos(): Promise<Sacco[]>;
+}

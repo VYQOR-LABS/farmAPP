@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@theme {
+  --color-soil: #431407;
+  --color-terracotta: #9A3412;
+  --color-primary: #C2410C;
+  --color-sunrise: #F97316;
+  --color-wheat: #FDBA74;
+  --color-apricot: #FFEDD5;
+  --color-page: #FFF8F1;
+  --color-surface: #FFFFFF;
+  --color-ink: #1C1917;
+  --color-muted: #57534E;
+  --color-leaf: #15803D;
+  --color-warning: #A16207;
+  --color-error: #B91C1C;
+  --text-page-title: 1.375rem;
+  --text-section-title: 1.125rem;
+  --text-card-value: 1rem;
+  --text-body: 0.9375rem;
+  --text-label: 0.75rem;
+  --text-caption: 0.75rem;
+}
+
+:root {
+  --soil: #431407;
+  --terracotta: #9A3412;
+  --orange: #C2410C;
+  --sunrise: #F97316;
+  --wheat: #FDBA74;
+  --apricot: #FFEDD5;
+  --cream: #FFF8F1;
+  --ink: #1C1917;
+  --stone: #57534E;
+  --leaf: #15803D;
+  --warning: #A16207;
+  --error: #B91C1C;
+}
+
+* { box-sizing: border-box; }
+html {
+  background: var(--cream);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--cream);
+  font-family: var(--font-inter), "Segoe UI", sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4 {
+  font-family: var(--font-poppins), var(--font-inter), sans-serif;
+  font-weight: 600;
+}
+button, input, select, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+
+.text-page-title { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+.text-section-title { font-size: 1.125rem; line-height: 1.35; font-weight: 600; }
+.text-card-value { font-size: 1rem; line-height: 1.25; font-weight: 600; }
+.text-body { font-size: 0.9375rem; line-height: 1.5; font-weight: 400; }
+.text-label { font-size: 0.75rem; line-height: 1.35; font-weight: 500; }
+.text-caption { font-size: 0.75rem; line-height: 1.35; font-weight: 400; }
+
+/* Shared rem-based scale. Tailwind size utilities are normalized here to keep
+   existing screens consistent instead of relying on a collection of scales. */
+.text-6xl, .text-5xl, .text-4xl, .text-3xl, .text-2xl { font-size: 1.375rem !important; line-height: 1.25; }
+.text-xl { font-size: 1.125rem !important; line-height: 1.35; }
+.text-lg { font-size: 1rem !important; line-height: 1.5; }
+.text-base { font-size: 0.9375rem !important; line-height: 1.5; }
+.text-sm { font-size: 0.875rem !important; line-height: 1.5; }
+.text-xs { font-size: 0.75rem !important; line-height: 1.35; }
+
+.font-semibold { font-weight: 600 !important; }
+.font-medium { font-weight: 500 !important; }
+.font-normal { font-weight: 400 !important; }
+
+.field-pattern {
+  background-image:
+    linear-gradient(180deg, rgba(194,65,12,.18), rgba(28,25,23,.78)),
+    url("/images/farm-field.jpg");
+  background-size: cover;
+  background-position: center;
+}
+.field-image-register {
+  background-image:
+    linear-gradient(180deg, rgba(194,65,12,.22), rgba(28,25,23,.78)),
+    url("/images/tractor-field.jpg");
+  background-size: cover;
+  background-position: center;
+}
+.waiting-image {
+  background-image:
+    linear-gradient(180deg, rgba(194,65,12,.18), rgba(28,25,23,.72)),
+    url("/images/tractor-field.jpg");
+  background-size: cover;
+  background-position: center;
+}
+.role-hero {
+  background-image:
+    linear-gradient(90deg, rgba(194,65,12,.88), rgba(194,65,12,.28)),
+    url("/images/farm-field.jpg");
+  background-size: cover;
+  background-position: center 58%;
+}
+.app-shell { min-height: 100dvh; background: #FFF8F1; }
+.card { background: white; border: 1px solid #E7E5E4; border-radius: 18px; box-shadow: 0 8px 24px rgba(28,25,23,.06); }
+.tap-button { min-height: 48px; border-radius: 14px; font-weight: 600; transition: background 150ms ease; }
+.field-input { width: 100%; min-height: 48px; border: 1.5px solid #D6D3D1; border-radius: 14px; background: white; padding: 10px 14px; color: var(--ink); }
+.field-input:focus { outline: 3px solid rgba(249,115,22,.18); border-color: #F97316; }
