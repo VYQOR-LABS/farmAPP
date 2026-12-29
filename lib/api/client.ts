@@ -46,6 +46,7 @@ export interface FarmApiClient {
   getRateCard(): Promise<RateCard>;
   createAndPromptJob(input: { driverId: string; tractorId: string; farmerPhone: string; acres: number; idempotencyKey?: string }): Promise<import('../types').CreateJobPaymentResult>;
   getPaymentStatus(paymentId: string): Promise<import('../types').PaymentStatusResult>;
+  getPaymentEvents(paymentId: string): Promise<import('../payment-events').PaymentWebhookEvent[]>;
   getJobStatus(jobId: string): Promise<Job>;
   listTodayJobs(driverId: string): Promise<Job[]>;
   getJobSplit(jobId: string): Promise<{ job: Job; split: Job['split'] }>;

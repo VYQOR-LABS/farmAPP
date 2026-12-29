@@ -67,6 +67,8 @@ export interface Job {
   id: string;
   farmerId: string;
   farmerName: string;
+  driverName?: string;
+  tractorRegistrationPlate?: string;
   saccoId: string;
   ownerId: string;
   driverId: string;
@@ -99,15 +101,29 @@ export interface DashboardFigures {
   earningsThisMonth: number;
 }
 
-export interface AuthResult { user: User; sessionToken: string; accessToken?: string; refreshToken?: string; expiresIn?: number }
+export interface AuthResult { user: User; sessionToken: string; accessToken?: string; refreshToken?: string; expiresIn?: number; refreshExpiresIn?: number }
 
-export type PaymentStatus = 'INITIATING' | 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'TIMEOUT';
+export type PaymentStatus =
+  | 'INITIATING'
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'PROMPT_SENT'
+  | 'PAID'
+  | 'PAYOUT_PROCESSING'
+  | 'COMPLETED'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'TIMEOUT';
 
 export interface PaymentStatusResult {
   paymentId: string;
   status: PaymentStatus;
   message: string;
+  eventId?: string;
+  sequence?: number;
   failureReason: string | null;
+  failureStage?: string | null;
   resultCode: number | null;
   receiptNumber: string | null;
   expiresAt: string | null;

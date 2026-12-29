@@ -3,7 +3,9 @@ import { farmApi } from '@/lib/api';
 
 export async function POST(request: NextRequest) {
   try {
-    await farmApi.logout(request.cookies.get('payassure-access-token')?.value || '');
+    const body = await request.json().catch(() => ({})) as { refreshToken?: string };
+    const refreshToken = body.refreshToken || request.cookies.get('payassure-refresh-token')?.value || '';
+    await farmApi.logout(refreshToken);
   } catch {
     // Clear the local session even if the remote token is already revoked.
   }

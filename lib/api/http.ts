@@ -4,7 +4,12 @@ import { cookies } from 'next/headers';
 import type * as T from '../types';
 import type { FarmApiClient } from './client';
 
-const baseUrl = (process.env.NEXT_PUBLIC_FARM_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3015').replace(/\/$/, '');
+const baseUrl = (
+  process.env.NEXT_PUBLIC_FARM_API_BASE_URL
+  || process.env.NEXT_PUBLIC_PAYASSURE_API_URL
+  || process.env.NEXT_PUBLIC_API_BASE_URL
+  || 'http://localhost:3015'
+).replace(/\/$/, '');
 
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const cookieStore = await cookies();
@@ -16,7 +21,7 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
 }
 
 export class ApiRequestError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public errorCode?: string) {
     super(message);
   }
 }
@@ -24,8 +29,12 @@ export class ApiRequestError extends Error {
 async function responseJson(response: Response): Promise<unknown> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = body as { message?: string; error?: string };
-    throw new ApiRequestError(error.message || error.error || `API request failed (${response.status})`, response.status);
+    const error = body as { message?: string; error?: string; errorCode?: string };
+    throw new ApiRequestError(
+      error.message || error.error || `API request failed (${response.status})`,
+      response.status,
+      error.errorCode,
+    );
   }
   return body;
 }
@@ -48,7 +57,9 @@ export class HttpFarmApiClient implements FarmApiClient {
     const response = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email: request.email, password: request.password }) });
     const body = await responseJson(response) as {
       accessToken: string;
+      refreshToken?: string;
       expiresIn?: number;
+      refreshExpiresIn?: number;
       mustChangePassword?: boolean;
       user: { id: string; name: string; role: T.Role; status: string; partyId: string; ownerStatus?: T.OwnerStatus | null; home: T.User['home'] };
     };
@@ -68,13 +79,13 @@ export class HttpFarmApiClient implements FarmApiClient {
       saccoId: linkedRole === 'SACCO' ? body.user.partyId : undefined,
       ownerStatus: body.user.ownerStatus ?? undefined,
     };
-    return { accessToken: body.accessToken, expiresIn: body.expiresIn, sessionToken: body.accessToken, user };
+    return { accessToken: body.accessToken, refreshToken: body.refreshToken, expiresIn: body.expiresIn, refreshExpiresIn: body.refreshExpiresIn, sessionToken: body.accessToken, user };
   }
   async refreshSession(refreshToken: string): Promise<T.AuthResult> {
     const response = await apiFetch('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) });
-    const body = await responseJson(response) as { accessToken: string; refreshToken: string; expiresIn: number; mustChangePassword: boolean; user: { id: string; name: string; role: 'DRIVER'|'SACCO'|'TRACTOR_OWNER'; status: 'pending'|'active'|'rejected'|'suspended'|'deactivated'; home: 'driver'|'sacco'|'owner'|'pending'|'not_allowed'; partyId?: string } };
+    const body = await responseJson(response) as { accessToken: string; refreshToken: string; expiresIn: number; refreshExpiresIn?: number; mustChangePassword: boolean; user: { id: string; name: string; role: 'DRIVER'|'SACCO'|'TRACTOR_OWNER'; status: 'pending'|'active'|'rejected'|'suspended'|'deactivated'; home: 'driver'|'sacco'|'owner'|'pending'|'not_allowed'; partyId?: string } };
     const user: T.User = { id: body.user.id, name: body.user.name, phone: '', role: body.user.role, status: body.user.status, home: body.user.home, partyId: body.user.partyId, mustChangePassword: body.mustChangePassword };
-    return { accessToken: body.accessToken, refreshToken: body.refreshToken, expiresIn: body.expiresIn, sessionToken: body.accessToken, user };
+    return { accessToken: body.accessToken, refreshToken: body.refreshToken, expiresIn: body.expiresIn, refreshExpiresIn: body.refreshExpiresIn, sessionToken: body.accessToken, user };
   }
   async registerSacco(request: T.SaccoRegistration): Promise<T.AuthResult> {
     const response = await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ username: request.contactPerson || request.name, email: request.email, password: request.password }) });
@@ -128,8 +139,11 @@ export class HttpFarmApiClient implements FarmApiClient {
     const isPending = party.status === 'PENDING' || party.approvalStatus === 'PENDING';
     return { id: party.id, name: party.name, phone: party.phone, email, nationalId: party.nationalId, payoutNumber: party.payoutNumber, role: party.role || role, status: isPending ? 'pending' : 'active', home: isPending ? 'pending' : party.role === 'DRIVER' ? 'driver' : party.role === 'SACCO' ? 'sacco' : 'owner', partyId: party.id, ownerId: party.role === 'TRACTOR_OWNER' ? party.id : undefined, saccoId: party.role === 'SACCO' ? party.id : undefined, ownerStatus: party.role === 'TRACTOR_OWNER' ? isPending ? 'PENDING' : 'APPROVED' : undefined };
   }
-  async logout(_refreshToken: string): Promise<{ loggedOut: boolean }> {
-    const response = await apiFetch('/auth/logout', { method: 'POST' });
+  async logout(refreshToken: string): Promise<{ loggedOut: boolean }> {
+    const response = await apiFetch('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+    });
     await responseJson(response); return { loggedOut: true };
   }
   async listSaccoFarmers(saccoId: string, search?: string): Promise<T.Farmer[]> {
@@ -250,6 +264,11 @@ export class HttpFarmApiClient implements FarmApiClient {
     const response = await apiFetch(`/payments/${encodeURIComponent(paymentId)}/status`);
     return await responseJson(response) as T.PaymentStatusResult;
   }
+  async getPaymentEvents(paymentId: string): Promise<import('../payment-events').PaymentWebhookEvent[]> {
+    const response = await apiFetch(`/payments/${encodeURIComponent(paymentId)}/events`);
+    const body = await responseJson(response) as { events: import('../payment-events').PaymentWebhookEvent[] };
+    return body.events ?? [];
+  }
   async getJobStatus(jobId: string): Promise<T.Job> {
     const response = await apiFetch(`/jobs/${jobId}`);
     const body = await responseJson(response) as { id: string; driverId: string; tractorId: string; farmerId: string; acres: number; totalAmount: number; status: string; payments?: Array<{ splits?: Array<{ partyRole: string; amount: number }> }> };
@@ -279,7 +298,27 @@ export class HttpFarmApiClient implements FarmApiClient {
   }
 }
 
-function mapApiJob(body: { id?: string; jobId?: string; acres?: number; totalAmount?: number; total?: number; status: string; driverId?: string; tractorId?: string; farmerId?: string; farmerName?: string; saccoId?: string; ownerId?: string; createdAt?: string; split?: { tractorOwner: number; driver: number; sacco: number; aggregator: number; payAssure: number }; payments?: Array<{ splits?: Array<{ partyRole: string; amount: number; payoutStatus?: T.PayoutStatus }> }> }): T.Job {
+function mapApiJob(body: {
+  id?: string;
+  jobId?: string;
+  acres?: number;
+  totalAmount?: number;
+  total?: number;
+  status: string;
+  driverId?: string;
+  driverName?: string;
+  tractorId?: string;
+  tractorRegistrationPlate?: string;
+  tractorNumber?: string;
+  tractor?: { registrationPlate?: string; registration?: string };
+  farmerId?: string;
+  farmerName?: string;
+  saccoId?: string;
+  ownerId?: string;
+  createdAt?: string;
+  split?: { tractorOwner: number; driver: number; sacco: number; aggregator: number; payAssure: number };
+  payments?: Array<{ splits?: Array<{ partyRole: string; amount: number; payoutStatus?: T.PayoutStatus }> }>;
+}): T.Job {
   const acres = body.acres || 0;
   const total = body.totalAmount ?? body.total ?? 0;
   const status = body.status === 'AWAITING_PAYMENT' ? 'AWAITING_PAYMENT' : body.status === 'PAID' ? 'PAID' : body.status === 'SPLIT_COMPLETED' ? 'SPLIT_COMPLETED' : body.status === 'FAILED' ? 'FAILED' : body.status === 'CREATED' ? 'CREATED' : 'AWAITING_PAYMENT';
@@ -293,5 +332,21 @@ function mapApiJob(body: { id?: string; jobId?: string; acres?: number; totalAmo
     payAssure: splitAmount('PLATFORM', Math.round(acres * 50)),
   };
   const payouts = body.payments?.flatMap((payment) => (payment.splits || []).filter((split) => split.payoutStatus).map((split) => ({ status: split.payoutStatus as T.PayoutStatus, amount: split.amount, partyRole: split.partyRole }))) ?? [];
-  return { id: body.id || body.jobId || '', farmerId: body.farmerId || '', farmerName: body.farmerName || '', saccoId: body.saccoId || '', ownerId: body.ownerId || '', driverId: body.driverId || '', tractorId: body.tractorId || '', acres, status, total, split, payouts, createdAt: body.createdAt || new Date().toISOString() };
+  return {
+    id: body.id || body.jobId || '',
+    farmerId: body.farmerId || '',
+    farmerName: body.farmerName || '',
+    driverName: body.driverName || '',
+    tractorRegistrationPlate: body.tractorRegistrationPlate || body.tractorNumber || body.tractor?.registrationPlate || body.tractor?.registration || '',
+    saccoId: body.saccoId || '',
+    ownerId: body.ownerId || '',
+    driverId: body.driverId || '',
+    tractorId: body.tractorId || '',
+    acres,
+    status,
+    total,
+    split,
+    payouts,
+    createdAt: body.createdAt || new Date().toISOString(),
+  };
 }

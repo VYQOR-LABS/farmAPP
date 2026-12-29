@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { farmApi } from '@/lib/api';
+import { ApiRequestError } from '@/lib/api/http';
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,6 +17,10 @@ export async function POST(request: NextRequest) {
     response.cookies.set('payassure-user', encodeURIComponent(result.user.name), { httpOnly: true, sameSite: 'lax', path: '/' });
     return response;
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Login failed.' }, { status: 401 });
+    const status = error instanceof ApiRequestError ? error.status : 401;
+    return NextResponse.json({
+      errorCode: error instanceof ApiRequestError ? error.errorCode : undefined,
+      message: error instanceof Error ? error.message : 'Login failed.',
+    }, { status });
   }
 }

@@ -1,14 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { BriefcaseBusiness, ClipboardCheck, ChevronRight, LayoutDashboard, LogOut, Sprout, Tractor, UserRound, Users } from 'lucide-react';
-import { useToast } from '@/components/ToastProvider';
-import { apiFetch } from '@/lib/api/browser';
+import { logoutToLogin } from '@/lib/api/browser';
 
 export default function SideNav({ role, name, activeTab, onNavigate }: { role: 'SACCO' | 'OWNER' | 'DRIVER'; name: string; activeTab?: string; onNavigate?: (tab: string) => void }) {
-  const router = useRouter();
-  const toast = useToast();
   const base = role === 'SACCO' ? '/sacco' : role === 'DRIVER' ? '/driver' : '/owner';
   const roleLabel = role === 'SACCO' ? 'SACCO' : role === 'DRIVER' ? 'Driver' : 'Tractor owner';
   const items = role === 'SACCO'
@@ -18,10 +14,7 @@ export default function SideNav({ role, name, activeTab, onNavigate }: { role: '
       : [{tab:'overview',label:'Overview',icon:LayoutDashboard},{tab:'tractors',label:'Tractors',icon:Tractor},{tab:'drivers',label:'Drivers',icon:Users},{tab:'jobs',label:'Jobs & earnings',icon:BriefcaseBusiness},{tab:'profile',label:'Profile',icon:UserRound}];
 
   async function logout() {
-    await apiFetch('/api/auth/logout', { method: 'POST' });
-    toast('Logged out successfully', 'success');
-    router.push('/');
-    router.refresh();
+    await logoutToLogin();
   }
 
   return (
@@ -43,6 +36,14 @@ export default function SideNav({ role, name, activeTab, onNavigate }: { role: '
           <ChevronRight size={18} className="text-[#FDBA74]"/>
         </button>
         <button onClick={logout} className="mt-2 flex min-h-10 w-full items-center gap-3 rounded-[12px] px-3 text-sm font-semibold text-[#FFF8F1] hover:bg-[#9A3412]"><LogOut size={18}/>Log out</button>
+        <a
+          href="https://vyqor.co.ke"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 block text-center text-[10px] leading-4 text-[#FFEDD5]/70 hover:text-white"
+        >
+          Powered by VYQOR LABS
+        </a>
       </div>
     </aside>
   );
