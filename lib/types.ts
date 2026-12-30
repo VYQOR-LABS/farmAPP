@@ -25,7 +25,7 @@ export interface Sacco { id: string; name: string; registrationNumber: string; c
 export interface Farmer { id: string; saccoId: string; name: string; phone: string; location?: string; nationalId?: string; active: boolean }
 export interface Owner { id: string; name: string; phone: string; nationalId: string; payoutNumber: string; saccoId: string; status: OwnerStatus }
 export interface Tractor { id: string; ownerId: string; registrationPlate: string; make: string; model: string; year: number; nickname: string; notes?: string; active: boolean }
-export interface Driver { id: string; ownerId: string; name: string; phone: string; nationalId: string; licenceNumber: string; payoutNumber: string; tractorId?: string; active: boolean; mustChangePassword: boolean }
+export interface Driver { id: string; ownerId: string; name: string; phone: string; email?: string; nationalId: string; licenceNumber: string; payoutNumber: string; tractorId?: string; active: boolean; mustChangePassword: boolean }
 
 export interface RateCard {
   acresRate: number;

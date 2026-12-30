@@ -199,29 +199,122 @@ export class HttpFarmApiClient implements FarmApiClient {
     const body = await responseJson(response) as { id: string; registration: string; label: string; ownerPartyId: string; status: string };
     return { id: body.id, ownerId: body.ownerPartyId, registrationPlate: body.registration, make: input.make, model: input.model, year: input.year, nickname: body.label, notes: input.notes, active: body.status === 'ACTIVE' };
   }
-  async updateTractor(id: string, input: Partial<T.Tractor>): Promise<T.Tractor> { void id; void input; return unavailable('tractor update'); }
-  async deactivateTractor(id: string): Promise<{ deactivated: boolean }> { void id; return unavailable('tractor deactivation'); }
+  async updateTractor(ownerId: string, id: string, input: Partial<Omit<T.Tractor,'year'>> & {year?: number | null}): Promise<T.Tractor> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/tractors/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        ...(input.registrationPlate !== undefined ? { registration: input.registrationPlate } : {}),
+        ...(input.nickname !== undefined ? { nickname: input.nickname } : {}),
+        ...(input.make !== undefined ? { make: input.make } : {}),
+        ...(input.model !== undefined ? { model: input.model } : {}),
+        ...(input.year !== undefined ? { year: input.year } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      }),
+    });
+    const body = await responseJson(response) as { id: string; registration?: string; label?: string; registrationPlate?: string; nickname?: string; make?: string; model?: string; year?: number; notes?: string; status?: string; ownerPartyId?: string; ownerId?: string; active?: boolean };
+    return {
+      id: body.id || id,
+      ownerId: body.ownerPartyId ?? body.ownerId ?? '',
+      registrationPlate: body.registration ?? body.registrationPlate ?? input.registrationPlate ?? '',
+      make: body.make ?? input.make ?? '',
+      model: body.model ?? input.model ?? '',
+      year: body.year ?? input.year ?? 0,
+      nickname: body.label ?? body.nickname ?? input.nickname ?? '',
+      notes: body.notes ?? input.notes ?? '',
+      active: body.active ?? (body.status ? body.status === 'ACTIVE' : input.active ?? true),
+    };
+  }
+  async setTractorStatus(ownerId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<T.Tractor> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/tractors/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    const body = await responseJson(response) as { id: string; registration?: string; registrationPlate?: string; make?: string; model?: string; year?: number; nickname?: string; label?: string; notes?: string; active?: boolean; status?: string; ownerId?: string; ownerPartyId?: string };
+    return {
+      id: body.id || id,
+      ownerId: body.ownerPartyId ?? body.ownerId ?? ownerId,
+      registrationPlate: body.registration ?? body.registrationPlate ?? '',
+      make: body.make ?? '',
+      model: body.model ?? '',
+      year: body.year ?? 0,
+      nickname: body.label ?? body.nickname ?? '',
+      notes: body.notes ?? '',
+      active: body.active ?? body.status === 'ACTIVE',
+    };
+  }
+  async deleteTractor(ownerId: string, id: string): Promise<{ deleted: boolean }> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/tractors/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await responseJson(response);
+    return { deleted: true };
+  }
   async listOwnerDrivers(ownerId: string): Promise<T.Driver[]> {
     const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers`);
-    const body = await responseJson(response) as Array<{ id: string; ownerId: string; name: string; phone: string; nationalId: string; licenceNumber: string; payoutNumber: string; tractorId?: string; active: boolean; mustChangePassword: boolean }>;
-    return body.map((driver) => ({ id: driver.id, ownerId: driver.ownerId, name: driver.name, phone: driver.phone, nationalId: driver.nationalId, licenceNumber: driver.licenceNumber, payoutNumber: driver.payoutNumber, tractorId: driver.tractorId, active: driver.active, mustChangePassword: driver.mustChangePassword }));
+    const body = await responseJson(response) as Array<{ id: string; ownerId: string; name: string; phone: string; email?: string; nationalId: string; licenceNumber: string; payoutNumber: string; tractorId?: string | null; active: boolean; mustChangePassword: boolean }>;
+    return body.map((driver) => ({ id: driver.id, ownerId: driver.ownerId, name: driver.name, phone: driver.phone, email: driver.email, nationalId: driver.nationalId, licenceNumber: driver.licenceNumber, payoutNumber: driver.payoutNumber, tractorId: driver.tractorId ?? undefined, active: driver.active, mustChangePassword: driver.mustChangePassword }));
   }
-  async createDriver(input: Omit<T.Driver, 'id' | 'active' | 'mustChangePassword'>): Promise<T.Driver> {
-    const response = await apiFetch(`/parties/${input.ownerId}/drivers`, { method: 'POST', body: JSON.stringify({ name: input.name, phone: input.phone, mpesaPayoutNumber: input.payoutNumber }) });
-    const body = await responseJson(response) as { id: string; name: string; status: string };
-    return { ...input, id: body.id, name: body.name, active: body.status === 'ACTIVE', mustChangePassword: true };
+  async createDriver(input: Omit<T.Driver, 'id' | 'active' | 'mustChangePassword'> & { email: string }): Promise<T.Driver> {
+    const ownerId = input.ownerId;
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: input.name,
+        phone: input.phone,
+        email: input.email,
+        payoutNumber: input.payoutNumber,
+        nationalId: input.nationalId,
+        licenceNumber: input.licenceNumber,
+      }),
+    });
+    const body = await responseJson(response) as { id: string; ownerId?: string; name: string; phone: string; email?: string; nationalId?: string; licenceNumber?: string; payoutNumber?: string; tractorId?: string | null; active?: boolean; mustChangePassword?: boolean };
+    return {
+      id: body.id,
+      ownerId: body.ownerId ?? ownerId,
+      name: body.name,
+      phone: body.phone,
+      email: body.email ?? input.email,
+      nationalId: body.nationalId ?? input.nationalId,
+      licenceNumber: body.licenceNumber ?? input.licenceNumber,
+      payoutNumber: body.payoutNumber ?? input.payoutNumber,
+      tractorId: body.tractorId ?? undefined,
+      active: body.active ?? true,
+      mustChangePassword: body.mustChangePassword ?? true,
+    };
   }
-  async updateDriver(id: string, input: Partial<T.Driver>): Promise<T.Driver> { void id; void input; return unavailable('driver update'); }
-  async deactivateDriver(id: string): Promise<{ deactivated: boolean }> { void id; return unavailable('driver deactivation'); }
-  async assignDriver(driverId: string, tractorId: string): Promise<T.Driver> {
-    const cookieStore = await cookies();
-    const ownerId = cookieStore.get('payassure-party-id')?.value;
-    if (!ownerId) return unavailable('owner party id for driver assignment');
-    const response = await apiFetch(`/parties/tractors/${tractorId}/assignments`, { method: 'POST', body: JSON.stringify({ driverId, ownerId }) });
+  async updateDriver(ownerId: string, id: string, input: Partial<T.Driver>): Promise<T.Driver> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.nationalId !== undefined ? { nationalId: input.nationalId } : {}),
+      ...(input.licenceNumber !== undefined ? { licenceNumber: input.licenceNumber } : {}),
+      ...(input.payoutNumber !== undefined ? { payoutNumber: input.payoutNumber } : {}),
+    }) });
+    const body = await responseJson(response) as { id: string; ownerId?: string; name: string; phone: string; email?: string; nationalId?: string; licenceNumber?: string; payoutNumber?: string; tractorId?: string | null; active?: boolean; mustChangePassword?: boolean };
+    return { id: body.id, ownerId: body.ownerId ?? ownerId, name: body.name, phone: body.phone, email: body.email ?? input.email, nationalId: body.nationalId ?? input.nationalId ?? '', licenceNumber: body.licenceNumber ?? input.licenceNumber ?? '', payoutNumber: body.payoutNumber ?? input.payoutNumber ?? '', tractorId: body.tractorId ?? input.tractorId, active: body.active ?? input.active ?? true, mustChangePassword: body.mustChangePassword ?? false };
+  }
+  async deactivateDriver(ownerId: string, id: string): Promise<{ deactivated: boolean }> {
+    await this.setDriverStatus(ownerId, id, 'SUSPENDED');
+    return { deactivated: true };
+  }
+  async setDriverStatus(ownerId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<T.Driver> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    const body = await responseJson(response) as { id: string; ownerId?: string; name: string; phone: string; email?: string; nationalId?: string; licenceNumber?: string; payoutNumber?: string; tractorId?: string | null; active?: boolean; mustChangePassword?: boolean };
+    return { id: body.id, ownerId: body.ownerId ?? ownerId, name: body.name, phone: body.phone, email: body.email, nationalId: body.nationalId ?? '', licenceNumber: body.licenceNumber ?? '', payoutNumber: body.payoutNumber ?? '', tractorId: body.tractorId ?? undefined, active: body.active ?? status === 'ACTIVE', mustChangePassword: body.mustChangePassword ?? false };
+  }
+  async deleteDriver(ownerId: string, id: string): Promise<{ deleted: boolean }> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers/${encodeURIComponent(id)}`, { method: 'DELETE' });
     await responseJson(response);
-    return { id: driverId, ownerId, name: '', phone: '', nationalId: '', licenceNumber: '', payoutNumber: '', tractorId, active: true, mustChangePassword: false };
+    return { deleted: true };
   }
-  async unassignDriver(driverId: string): Promise<T.Driver> { void driverId; return unavailable('assignment lookup for unassignment'); }
+  async assignDriver(ownerId: string, driverId: string, tractorId: string): Promise<T.Driver> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers/${encodeURIComponent(driverId)}/tractors/${encodeURIComponent(tractorId)}`, { method: 'POST' });
+    const body = await responseJson(response) as { id: string; ownerId?: string; name: string; phone: string; email?: string; nationalId?: string; licenceNumber?: string; payoutNumber?: string; tractorId?: string | null; active?: boolean; mustChangePassword?: boolean };
+    return { id: body.id, ownerId: body.ownerId ?? ownerId, name: body.name, phone: body.phone, email: body.email, nationalId: body.nationalId ?? '', licenceNumber: body.licenceNumber ?? '', payoutNumber: body.payoutNumber ?? '', tractorId: body.tractorId ?? tractorId, active: body.active ?? true, mustChangePassword: body.mustChangePassword ?? false };
+  }
+  async unassignDriver(ownerId: string, driverId: string, tractorId: string): Promise<T.Driver> {
+    const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers/${encodeURIComponent(driverId)}/tractors/${encodeURIComponent(tractorId)}`, { method: 'DELETE' });
+    const body = await responseJson(response) as { id: string; ownerId?: string; name: string; phone: string; email?: string; nationalId?: string; licenceNumber?: string; payoutNumber?: string; tractorId?: string | null; active?: boolean; mustChangePassword?: boolean };
+    return { id: body.id, ownerId: body.ownerId ?? ownerId, name: body.name, phone: body.phone, email: body.email, nationalId: body.nationalId ?? '', licenceNumber: body.licenceNumber ?? '', payoutNumber: body.payoutNumber ?? '', tractorId: body.tractorId ?? undefined, active: body.active ?? true, mustChangePassword: body.mustChangePassword ?? false };
+  }
   async listOwnerJobs(ownerId: string, filters?: { tractorId?: string; driverId?: string; date?: string }): Promise<T.Job[]> {
     const params = new URLSearchParams();
     if (filters?.tractorId) params.set('tractorId', filters.tractorId);

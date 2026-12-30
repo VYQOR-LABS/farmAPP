@@ -26,16 +26,16 @@ export default function SideNav({ role, name, activeTab, onNavigate }: { role: '
       <nav className="mt-10 space-y-2">
         {items.map(({tab,label,icon:Icon})=>{
           const active = activeTab ? activeTab === tab : tab === items[0].tab;
-          return <button key={tab} type="button" onClick={()=>onNavigate?.(tab)} className={`flex min-h-10 w-full items-center gap-3 rounded-[12px] px-3 text-base font-semibold ${active ? 'bg-[#C2410C] text-white' : 'text-[#FFF8F1] hover:bg-[#9A3412]'}`}><Icon size={20}/>{label}</button>;
+          return <button key={tab} type="button" data-no-button-loading="true" onClick={()=>onNavigate?.(tab)} className={`flex min-h-10 w-full items-center gap-3 rounded-[12px] px-3 text-base font-semibold ${active ? 'bg-[#C2410C] text-white' : 'text-[#FFF8F1] hover:bg-[#9A3412]'}`}><Icon size={20}/>{label}</button>;
         })}
       </nav>
       <div className="mt-auto border-t border-[#FDBA74]/30 pt-4 text-white">
-        <button type="button" onClick={()=>onNavigate?.('profile')} className="flex w-full items-center gap-3 rounded-[12px] px-2 py-3 text-left hover:bg-[#9A3412]">
+        <button type="button" data-no-button-loading="true" onClick={()=>onNavigate?.('profile')} className="flex w-full items-center gap-3 rounded-[12px] px-2 py-3 text-left hover:bg-[#9A3412]">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F97316] text-sm font-semibold">{name.trim().split(/\s+/).map((part)=>part[0]).join('').slice(0,2).toUpperCase() || 'PA'}</span>
           <span className="min-w-0 flex-1"><b className="block truncate text-sm">{name}</b><span className="block text-xs text-[#FFEDD5]">{roleLabel}</span></span>
           <ChevronRight size={18} className="text-[#FDBA74]"/>
         </button>
-        <button onClick={logout} className="mt-2 flex min-h-10 w-full items-center gap-3 rounded-[12px] px-3 text-sm font-semibold text-[#FFF8F1] hover:bg-[#9A3412]"><LogOut size={18}/>Log out</button>
+        <button data-no-button-loading="true" onClick={logout} className="mt-2 flex min-h-10 w-full items-center gap-3 rounded-[12px] px-3 text-sm font-semibold text-[#FFF8F1] hover:bg-[#9A3412]"><LogOut size={18}/>Log out</button>
         <a
           href="https://vyqor.co.ke"
           target="_blank"

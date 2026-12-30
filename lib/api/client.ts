@@ -30,14 +30,17 @@ export interface FarmApiClient {
 
   listOwnerTractors(ownerId: string): Promise<Tractor[]>;
   createTractor(input: Omit<Tractor, 'id' | 'active'>): Promise<Tractor>;
-  updateTractor(id: string, input: Partial<Tractor>): Promise<Tractor>;
-  deactivateTractor(id: string): Promise<{ deactivated: boolean }>;
+  updateTractor(ownerId: string, id: string, input: Partial<Omit<Tractor,'year'>> & {year?: number | null}): Promise<Tractor>;
+  setTractorStatus(ownerId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<Tractor>;
+  deleteTractor(ownerId: string, id: string): Promise<{ deleted: boolean }>;
   listOwnerDrivers(ownerId: string): Promise<Driver[]>;
-  createDriver(input: Omit<Driver, 'id' | 'active' | 'mustChangePassword'>): Promise<Driver>;
-  updateDriver(id: string, input: Partial<Driver>): Promise<Driver>;
-  deactivateDriver(id: string): Promise<{ deactivated: boolean }>;
-  assignDriver(driverId: string, tractorId: string): Promise<Driver>;
-  unassignDriver(driverId: string): Promise<Driver>;
+  createDriver(input: Omit<Driver, 'id' | 'active' | 'mustChangePassword'> & { email: string }): Promise<Driver>;
+  updateDriver(ownerId: string, id: string, input: Partial<Driver>): Promise<Driver>;
+  deactivateDriver(ownerId: string, id: string): Promise<{ deactivated: boolean }>;
+  setDriverStatus(ownerId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<Driver>;
+  deleteDriver(ownerId: string, id: string): Promise<{ deleted: boolean }>;
+  assignDriver(ownerId: string, driverId: string, tractorId: string): Promise<Driver>;
+  unassignDriver(ownerId: string, driverId: string, tractorId: string): Promise<Driver>;
   listOwnerJobs(ownerId: string, filters?: { tractorId?: string; driverId?: string; date?: string }): Promise<Job[]>;
   getOwnerDashboard(ownerId: string): Promise<DashboardFigures>;
 

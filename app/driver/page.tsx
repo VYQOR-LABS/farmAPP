@@ -12,6 +12,7 @@ import { formatMoney } from '@/lib/split';
 import { apiFetch, logoutToLogin } from '@/lib/api/browser';
 import { usePaymentStatus } from '@/hooks/usePaymentStatus';
 import PaymentStatusModal from '@/components/PaymentStatusModal';
+import JobCardRow from '@/components/JobCardRow';
 import { getPaymentOutcome } from '@/lib/payment-outcome';
 import type { CreateJobPaymentResult, Farmer, Job, RateCard, Tractor as TractorType } from '@/lib/types';
 
@@ -311,7 +312,7 @@ export default function DriverPage() {
     await logoutToLogin();
   }
 
-  return <div className="app-shell lg:flex lg:pl-[248px]"><SideNav role="DRIVER" name={userName || 'Driver'} activeTab={tab} onNavigate={(value)=>navigateTab(value as DriverTab)} /><div className="min-w-0 flex-1"><AppHeader title={tab === 'new-job' ? 'New job' : tab === 'today' ? 'Today' : 'Profile'} actionLabel={tab === 'new-job' ? 'New job' : undefined} onAction={()=>document.getElementById('new-job')?.scrollIntoView({behavior:'smooth'})}/><main className="mx-auto min-h-dvh max-w-[1600px] px-4 py-6 pb-36 sm:px-6 lg:px-8 lg:pb-8">
+  return <div className="app-shell lg:flex lg:pl-[248px]"><SideNav role="DRIVER" name={userName || 'Driver'} activeTab={tab} onNavigate={(value)=>navigateTab(value as DriverTab)} /><div className="min-w-0 flex-1"><AppHeader title={tab === 'new-job' ? 'New job' : tab === 'today' ? 'Today' : 'Profile'} actionLabel={tab === 'new-job' ? 'New job' : undefined} onAction={()=>document.getElementById('new-job')?.scrollIntoView({behavior:'smooth'})} mobileSecondaryLabel={tab === 'profile' ? 'Log out' : undefined} onMobileSecondaryAction={tab === 'profile' ? logout : undefined}/><main className="mx-auto min-h-dvh max-w-[1600px] px-4 py-6 pb-36 sm:px-6 lg:px-8 lg:pb-8">
     {tab === 'new-job' ? <>
       <section className="relative mb-6 overflow-hidden rounded-[16px] bg-gradient-to-r from-[#9A3412] to-[#C2410C] px-6 py-6 text-white sm:px-8 sm:py-6"><div className="absolute -right-16 -top-20 h-48 w-48 rotate-12 rounded-[32px] border-[18px] border-[#FDBA74]/20"/><div className="relative"><p className="text-sm font-semibold text-[#FFEDD5]">Good morning, {userName.split(' ')[0] || 'Driver'}</p><p className="mt-3 text-page-title font-semibold">{formatMoney(collected)}</p><p className="mt-2 text-base text-[#FFEDD5]">Collected today · {jobs.length} jobs</p></div></section>
       {paymentId && (
@@ -452,7 +453,7 @@ export default function DriverPage() {
           </div>
         </section>
         <aside className="space-y-5">
-          <section className="card p-5"><h2 className="text-lg font-semibold">Today&apos;s jobs</h2>{jobs.length===0?<p className="mt-4 text-sm text-[#57534E]">No jobs yet today.</p>:<div className="mt-4 space-y-3">{jobs.slice(0,5).map((job)=><article key={job.id} className="border-b border-[#E7E5E4] pb-3"><div className="flex justify-between gap-3"><p className="font-medium">{job.farmerName || 'Farmer'}</p><p className="font-semibold text-[#C2410C]">{formatMoney(job.total)}</p></div><p className="mt-1 text-xs text-[#57534E]">{job.acres} acres · <StatusBadge status={job.status}/></p></article>)}</div>}</section>
+          <section className="card p-5"><h2 className="text-lg font-semibold">Today&apos;s jobs</h2>{jobs.length===0?<p className="mt-4 text-sm text-[#57534E]">No jobs yet today.</p>:<div className="mt-4 divide-y divide-[#E7E5E4]">{jobs.slice(0,5).map((job)=><JobCardRow key={job.id} job={job} amountLabel="Driver amount" amount={job.split.driver > 0 ? job.split.driver : Math.round(job.acres * 200)}/>)}</div>}</section>
         </aside>
       </div>
     </> : tab === 'today' ? (
@@ -466,19 +467,13 @@ export default function DriverPage() {
         ) : (
           <div className="mt-5 divide-y divide-[#E7E5E4]">
             {jobs.map((job) => (
-              <button
-                type="button"
+              <JobCardRow
                 key={job.id}
+                job={job}
+                amountLabel="Driver amount"
+                amount={job.split.driver > 0 ? job.split.driver : Math.round(job.acres * 200)}
                 onClick={() => void openJobDetails(job)}
-                className="grid w-full gap-3 py-3 text-left transition-colors hover:bg-[#FFF8F1] sm:grid-cols-[1fr_auto]"
-                aria-label={`View job details for ${job.farmerName || 'Farmer'}`}
-              >
-                <div>
-                  <p className="font-semibold">{job.farmerName || 'Farmer'}</p>
-                  <p className="mt-1 text-sm text-[#57534E]">{job.acres} acres · <StatusBadge status={job.status}/></p>
-                </div>
-                <p className="font-semibold text-[#C2410C]">{formatMoney(job.total)}</p>
-              </button>
+              />
             ))}
           </div>
         )}
@@ -503,7 +498,7 @@ export default function DriverPage() {
   <BottomTabBar role="DRIVER" activeTab={tab} onNavigate={(value)=>navigateTab(value as DriverTab)} />
   {jobDetailsOpen && (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-[#431407]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#431407]/60 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-details-title"
@@ -511,7 +506,7 @@ export default function DriverPage() {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-lg rounded-t-[24px] bg-white shadow-2xl sm:rounded-[24px]"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white shadow-2xl"
       >
         <div className="flex items-start justify-between border-b border-[#E7E5E4] px-5 py-4 sm:px-6">
           <div>
@@ -586,13 +581,13 @@ export default function DriverPage() {
   )}
   {confirm&&(
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-[#431407]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#431407]/60 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-confirmation-title"
       onClick={closeConfirmModal}
     >
-      <div onClick={(event)=>event.stopPropagation()} className="w-full max-w-lg rounded-t-[24px] bg-white shadow-2xl sm:rounded-[24px]">
+      <div onClick={(event)=>event.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-[#E7E5E4] px-5 py-4 sm:px-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C2410C]">Payment prompt</p>

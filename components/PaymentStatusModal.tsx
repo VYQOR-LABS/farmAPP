@@ -102,7 +102,7 @@ export default function PaymentStatusModal({ open, amount, phone, paymentId, sta
   ];
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#431407]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" role="presentation">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#431407]/60 p-4 backdrop-blur-[2px]" role="presentation">
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -110,7 +110,7 @@ export default function PaymentStatusModal({ open, amount, phone, paymentId, sta
         aria-modal="true"
         aria-labelledby="payment-status-title"
         aria-describedby="payment-status-message"
-        className="w-full max-w-lg rounded-t-[24px] bg-white shadow-2xl outline-none sm:rounded-[24px]"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none"
       >
         <div className="flex items-start justify-between border-b border-[#E7E5E4] px-5 py-4 sm:px-6">
           <div>

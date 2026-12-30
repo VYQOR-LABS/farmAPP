@@ -61,6 +61,44 @@ h1, h2, h3, h4 {
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 
+button[data-loading="true"] {
+  position: relative;
+  cursor: wait !important;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+button[data-loading="true"]::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: button-spin 0.7s linear infinite;
+}
+
+@keyframes button-spin {
+  to { transform: rotate(360deg); }
+}
+
+.fixed[role="dialog"],
+.fixed[role="presentation"] {
+  align-items: center !important;
+  padding: 1rem !important;
+}
+
+.fixed[role="dialog"] > div,
+.fixed[role="presentation"] > [role="dialog"] {
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 16px !important;
+}
+
 .text-page-title { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
 .text-section-title { font-size: 1.125rem; line-height: 1.35; font-weight: 600; }
 .text-card-value { font-size: 1rem; line-height: 1.25; font-weight: 600; }

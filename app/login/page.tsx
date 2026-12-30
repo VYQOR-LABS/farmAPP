@@ -35,7 +35,7 @@ export default function LoginPage() {
         const user = me.user;
         if (!user) return;
         if (user.mustChangePassword) {
-          router.replace('/change-password');
+          router.replace(`${user.role === 'DRIVER' ? '/driver' : user.role === 'SACCO' ? '/sacco' : '/owner'}?tab=profile&modal=change-password&open=true`);
         } else {
           router.replace(user.role === 'DRIVER' ? '/driver' : user.role === 'SACCO' ? '/sacco' : '/owner');
         }
@@ -56,7 +56,7 @@ export default function LoginPage() {
       const me = await refreshedMe.json() as { user?: { role?: 'DRIVER' | 'SACCO' | 'TRACTOR_OWNER'; mustChangePassword?: boolean } };
       const user = me.user;
       if (!user) return;
-      router.replace(user.mustChangePassword ? '/change-password' : user.role === 'DRIVER' ? '/driver' : user.role === 'SACCO' ? '/sacco' : '/owner');
+      router.replace(user.mustChangePassword ? `${user.role === 'DRIVER' ? '/driver' : user.role === 'SACCO' ? '/sacco' : '/owner'}?tab=profile&modal=change-password&open=true` : user.role === 'DRIVER' ? '/driver' : user.role === 'SACCO' ? '/sacco' : '/owner');
       router.refresh();
     }
 
@@ -87,7 +87,7 @@ export default function LoginPage() {
         throw new Error(authError.message || 'Login failed');
       }
       toast(`Welcome back, ${data.user.name}`, 'success');
-      router.push(data.user.mustChangePassword ? '/change-password' : data.user.role === 'DRIVER' ? '/driver' : data.user.role === 'SACCO' ? '/sacco' : '/owner');
+      router.push(data.user.mustChangePassword ? `${data.user.role === 'DRIVER' ? '/driver' : data.user.role === 'SACCO' ? '/sacco' : '/owner'}?tab=profile&modal=change-password&open=true` : data.user.role === 'DRIVER' ? '/driver' : data.user.role === 'SACCO' ? '/sacco' : '/owner');
       router.refresh();
     } catch (caught) {
       const message=caught instanceof Error ? caught.message : 'Login failed';
@@ -115,7 +115,7 @@ export default function LoginPage() {
             <label htmlFor="password" className="mb-2 block text-sm font-semibold">Password</label>
             <div className="relative">
               <input id="password" autoComplete="current-password" className={`field-input pr-14 ${passwordError ? 'border-[#DC2626]' : ''}`} type={showPassword?'text':'password'} placeholder="Enter password" value={password} onChange={(e)=>{setPassword(e.target.value);setPasswordError('');setError('');}} aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? 'password-error' : undefined} required/>
-              <button type="button" aria-label={showPassword?'Hide password':'Show password'} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-xl text-[#57534E]" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={20}/>:<Eye size={20}/>}</button>
+              <button type="button" data-no-button-loading="true" aria-label={showPassword?'Hide password':'Show password'} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-xl text-[#57534E]" onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={20}/>:<Eye size={20}/>}</button>
             </div>
             {passwordError && <p id="password-error" role="alert" className="mt-2 text-sm font-semibold text-[#B91C1C]">{passwordError}</p>}
           </div>
