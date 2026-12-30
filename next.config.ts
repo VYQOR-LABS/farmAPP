@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ['3017-154-159-254-66.ngrok-free.app'],
+  output: "standalone",
+  allowedDevOrigins: ['c8e9-154-159-254-66.ngrok-free.app'],
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,

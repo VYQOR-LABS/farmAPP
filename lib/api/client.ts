@@ -1,5 +1,5 @@
 import type {
-  AuthResult, ChangePasswordRequest, DashboardFigures, Driver, Farmer, ForgotPasswordRequest, Job, LoginRequest,
+  AuthResult, ChangePasswordRequest, DashboardFigures, Driver, Farmer, FarmerUpdate, ForgotPasswordRequest, Job, LoginRequest,
   OneTimeCodeRequest, Owner, OwnerRegistration, RateCard, ResetPasswordRequest, Sacco, SaccoRegistration,
   Tractor, User, VerifyCodeRequest,
 } from '../types';
@@ -17,14 +17,16 @@ export interface FarmApiClient {
   refreshSession(refreshToken: string): Promise<AuthResult>;
   logout(refreshToken: string): Promise<{ loggedOut: boolean }>;
 
-  listSaccoFarmers(saccoId: string, search?: string): Promise<Farmer[]>;
+  listSaccoFarmers(saccoId: string, search?: string, includeInactive?: boolean): Promise<Farmer[]>;
   registerFarmer(input: Omit<Farmer, 'id' | 'active'>): Promise<Farmer>;
-  updateFarmer(id: string, input: Partial<Farmer>): Promise<Farmer>;
-  deactivateFarmer(id: string): Promise<{ deactivated: boolean }>;
+  updateFarmer(saccoId: string, id: string, input: FarmerUpdate): Promise<void>;
+  setFarmerStatus(saccoId: string, id: string, active: boolean): Promise<void>;
+  deleteFarmer(saccoId: string, id: string): Promise<{ deleted: boolean; id: string }>;
   listSaccoOwners(saccoId: string): Promise<Owner[]>;
-  approveOwner(id: string): Promise<Owner>;
-  rejectOwner(id: string): Promise<Owner>;
-  suspendOwner(id: string): Promise<Owner>;
+  approveOwner(saccoId: string, id: string): Promise<Owner>;
+  rejectOwner(saccoId: string, id: string): Promise<Owner>;
+  setOwnerStatus(saccoId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<Owner>;
+  deleteSaccoOwner(saccoId: string, id: string): Promise<{ deleted: boolean; id: string }>;
   listSaccoJobs(saccoId: string, filters?: { date?: string; status?: string }): Promise<Job[]>;
   getSaccoDashboard(saccoId: string): Promise<DashboardFigures>;
 

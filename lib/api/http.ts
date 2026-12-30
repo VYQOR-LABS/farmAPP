@@ -5,11 +5,44 @@ import type * as T from '../types';
 import type { FarmApiClient } from './client';
 
 const baseUrl = (
-  process.env.NEXT_PUBLIC_FARM_API_BASE_URL
+  process.env.FARM_API_BASE_URL
+  || process.env.NEXT_PUBLIC_FARM_API_BASE_URL
   || process.env.NEXT_PUBLIC_PAYASSURE_API_URL
   || process.env.NEXT_PUBLIC_API_BASE_URL
   || 'http://localhost:3015'
 ).replace(/\/$/, '');
+
+type ApiSaccoOwner = {
+  id: string;
+  saccoId: string;
+  name: string;
+  phone: string;
+  nationalId?: string | null;
+  payoutNumber?: string | null;
+  status: T.OwnerApprovalStatus | T.OwnerAccountStatus;
+  approvalStatus?: T.OwnerApprovalStatus;
+  accountStatus?: T.OwnerAccountStatus;
+};
+
+function mapSaccoOwner(owner: ApiSaccoOwner): T.Owner {
+  const approvalStatus = owner.approvalStatus
+    ?? (owner.status === 'PENDING' || owner.status === 'APPROVED' || owner.status === 'REJECTED' ? owner.status : undefined);
+  const accountStatus = owner.accountStatus
+    ?? (owner.status === 'PENDING' || owner.status === 'ACTIVE' || owner.status === 'SUSPENDED' ? owner.status : undefined);
+  if (!approvalStatus || !accountStatus) {
+    throw new Error('SACCO owners API returned invalid approval or account status.');
+  }
+  return {
+    id: owner.id,
+    saccoId: owner.saccoId,
+    name: owner.name,
+    phone: owner.phone,
+    nationalId: owner.nationalId ?? '',
+    payoutNumber: owner.payoutNumber ?? '',
+    status: approvalStatus,
+    accountStatus,
+  };
+}
 
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const cookieStore = await cookies();
@@ -146,35 +179,84 @@ export class HttpFarmApiClient implements FarmApiClient {
     });
     await responseJson(response); return { loggedOut: true };
   }
-  async listSaccoFarmers(saccoId: string, search?: string): Promise<T.Farmer[]> {
-    const query = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+  async listSaccoFarmers(saccoId: string, search?: string, includeInactive = false): Promise<T.Farmer[]> {
+    const params = new URLSearchParams();
+    if (search?.trim()) params.set('search', search.trim());
+    if (includeInactive) params.set('includeInactive', 'true');
+    const query = params.size ? `?${params.toString()}` : '';
     const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/farmers${query}`);
     const body = await responseJson(response) as Array<{ id: string; saccoId: string; name: string; phone: string; location?: string; nationalId?: string; active: boolean }>;
     return body.map((farmer) => ({ id: farmer.id, saccoId: farmer.saccoId, name: farmer.name, phone: farmer.phone, location: farmer.location, nationalId: farmer.nationalId, active: farmer.active }));
   }
   async registerFarmer(input: Omit<T.Farmer, 'id' | 'active'>): Promise<T.Farmer> {
-    const response = await apiFetch('/parties/farmers', { method: 'POST', body: JSON.stringify({ name: input.name, phone: input.phone, saccoId: input.saccoId }) });
-    const body = await responseJson(response) as { id: string; name: string; phone: string; saccoId: string };
-    return { id: body.id, name: body.name, phone: body.phone, saccoId: body.saccoId, active: true, location: input.location, nationalId: input.nationalId };
+    const response = await apiFetch(`/saccos/${encodeURIComponent(input.saccoId)}/farmers`, {
+      method: 'POST',
+      body: JSON.stringify({ name: input.name, phone: input.phone, location: input.location, nationalId: input.nationalId }),
+    });
+    const body = await responseJson(response) as { id: string; name?: string; phone?: string; saccoId?: string; location?: string | null; nationalId?: string | null; active?: boolean };
+    if (!body.id) throw new Error('Farmer API did not return the created farmer ID.');
+    return {
+      id: body.id,
+      saccoId: body.saccoId ?? input.saccoId,
+      name: body.name ?? input.name,
+      phone: body.phone ?? input.phone,
+      location: body.location ?? input.location,
+      nationalId: body.nationalId ?? input.nationalId,
+      active: body.active ?? true,
+    };
   }
-  async updateFarmer(id: string, input: Partial<T.Farmer>): Promise<T.Farmer> { void id; void input; return unavailable('farmer update'); }
-  async deactivateFarmer(id: string): Promise<{ deactivated: boolean }> { void id; return unavailable('farmer deactivation'); }
+  async updateFarmer(saccoId: string, id: string, input: T.FarmerUpdate): Promise<void> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/farmers/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+    await responseJson(response);
+  }
+  async setFarmerStatus(saccoId: string, id: string, active: boolean): Promise<void> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/farmers/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active }),
+    });
+    await responseJson(response);
+  }
+  async deleteFarmer(saccoId: string, id: string): Promise<{ deleted: boolean; id: string }> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/farmers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const body = await responseJson(response) as { deleted: boolean; id: string };
+    if (!body.deleted || !body.id) throw new Error('Farmer API did not confirm the deletion.');
+    return body;
+  }
   async listSaccoOwners(saccoId: string): Promise<T.Owner[]> {
     const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/owners`);
-    const body = await responseJson(response) as Array<{ id: string; name: string; phone: string; nationalId?: string; payoutNumber?: string; saccoId: string; status: T.OwnerStatus }>;
-    return body.map((owner) => ({ id: owner.id, name: owner.name, phone: owner.phone, nationalId: owner.nationalId ?? '', payoutNumber: owner.payoutNumber ?? '', saccoId: owner.saccoId, status: owner.status }));
+    const body = await responseJson(response) as ApiSaccoOwner[];
+    return body.map(mapSaccoOwner);
   }
-  async approveOwner(id: string): Promise<T.Owner> {
-    const response = await apiFetch(`/parties/${id}/approval`, { method: 'POST', body: JSON.stringify({ decision: 'APPROVED' }) });
-    const body = await responseJson(response) as { id: string; approvalStatus: 'APPROVED'; status: string };
-    return { id: body.id, name: '', phone: '', nationalId: '', payoutNumber: '', saccoId: '', status: 'APPROVED' };
+  async approveOwner(saccoId: string, id: string): Promise<T.Owner> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/owners/${encodeURIComponent(id)}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ decision: 'APPROVED' }),
+    });
+    return mapSaccoOwner(await responseJson(response) as ApiSaccoOwner);
   }
-  async rejectOwner(id: string): Promise<T.Owner> {
-    const response = await apiFetch(`/parties/${id}/approval`, { method: 'POST', body: JSON.stringify({ decision: 'REJECTED' }) });
-    await responseJson(response);
-    return { id, name: '', phone: '', nationalId: '', payoutNumber: '', saccoId: '', status: 'REJECTED' };
+  async rejectOwner(saccoId: string, id: string): Promise<T.Owner> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/owners/${encodeURIComponent(id)}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ decision: 'REJECTED' }),
+    });
+    return mapSaccoOwner(await responseJson(response) as ApiSaccoOwner);
   }
-  async suspendOwner(id: string): Promise<T.Owner> { void id; return unavailable('owner suspension'); }
+  async setOwnerStatus(saccoId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<T.Owner> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/owners/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return mapSaccoOwner(await responseJson(response) as ApiSaccoOwner);
+  }
+  async deleteSaccoOwner(saccoId: string, id: string): Promise<{ deleted: boolean; id: string }> {
+    const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/owners/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const body = await responseJson(response) as { deleted: boolean; id: string };
+    if (!body.deleted || !body.id) throw new Error('SACCO owners API did not confirm the deletion.');
+    return body;
+  }
   async listSaccoJobs(saccoId: string, filters?: { date?: string; status?: string }): Promise<T.Job[]> {
     const params = new URLSearchParams();
     if (filters?.date) params.set('date', filters.date);

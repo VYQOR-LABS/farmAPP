@@ -1,0 +1,18 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      USE_MOCK_API: ${USE_MOCK_API:-false}
+      FARM_API_BASE_URL: ${FARM_API_BASE_URL:-http://host.docker.internal:3015}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET in .env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

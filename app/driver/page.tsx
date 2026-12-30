@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Leaf, Phone, Search, Tractor, WalletCards, X } from 'lucide-react';
+import { Check, Leaf, Phone, Search, Tractor, X } from 'lucide-react';
 import AppHeader from '@/components/AppHeader';
 import BottomTabBar from '@/components/BottomTabBar';
 import SideNav from '@/components/SideNav';
@@ -98,6 +98,7 @@ export default function DriverPage() {
   const [jobDetailsError, setJobDetailsError] = useState('');
   const [rate, setRate] = useState<RateCard | null>(null);
   const [search, setSearch] = useState('');
+  const [todayJobsSearch, setTodayJobsSearch] = useState('');
   const [farmerId, setFarmerId] = useState('');
   const [selectedFarmer, setSelectedFarmer] = useState<Farmer | null>(null);
   const [farmerMenuOpen, setFarmerMenuOpen] = useState(false);
@@ -189,8 +190,10 @@ export default function DriverPage() {
   const total = rate && Number(acres) > 0 ? Math.round(Number(acres) * rate.acresRate) : 0;
   const chosenFarmer = selectedFarmer || farmers.find((farmer)=>farmer.id === farmerId) || null;
   const collected = jobs.filter((job)=>job.status === 'PAID' || job.status === 'SPLIT_COMPLETED').reduce((sum,job)=>sum+job.total,0);
-  const acresToday = jobs.reduce((sum,job)=>sum+job.acres,0);
-  const waitingJobs = jobs.filter((job)=>job.status === 'WAITING' || job.status === 'AWAITING_PAYMENT' || job.status === 'CREATED').length;
+  const normalizedTodayJobsSearch = todayJobsSearch.trim().toLowerCase();
+  const visibleTodayJobs = normalizedTodayJobsSearch
+    ? jobs.filter((job)=>`${job.id} ${job.farmerName} ${job.driverName ?? ''} ${job.tractorRegistrationPlate ?? ''} ${job.status} ${job.acres} ${job.remarks ?? ''}`.toLowerCase().includes(normalizedTodayJobsSearch))
+    : jobs;
   const paymentBlocksNewJob = Boolean(
     paymentId && (!paymentStatusHook.final || !['COMPLETED', 'SUCCESS'].includes(paymentStatusHook.event?.status || '')),
   );
@@ -339,18 +342,6 @@ export default function DriverPage() {
           {paymentId && <span className="text-xs font-semibold text-[#C2410C]">View</span>}
         </button>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-3">
-        <section className="card p-4 sm:p-5">
-          <span className="grid h-12 w-12 place-items-center rounded-[12px] bg-[#FFEDD5] text-[#C2410C]"><Leaf/></span>
-          <p className="mt-4 text-sm font-semibold text-[#57534E]">Acres today</p>
-          <p className="mt-1 text-2xl font-semibold">{acresToday}</p>
-        </section>
-        <section className="card p-4 sm:p-5">
-          <span className="grid h-12 w-12 place-items-center rounded-[12px] bg-[#FFEDD5] text-[#C2410C]"><WalletCards/></span>
-          <p className="mt-4 text-sm font-semibold text-[#57534E]">Waiting for payment</p>
-          <p className="mt-1 text-2xl font-semibold">{waitingJobs}</p>
-        </section>
-      </div>
       <div className="grid gap-3 lg:grid-cols-[1.25fr_.75fr]">
         <section id="new-job" className="card p-5 sm:p-6">
           <div className="mb-6 flex items-center gap-3">
@@ -458,15 +449,31 @@ export default function DriverPage() {
       </div>
     </> : tab === 'today' ? (
       <section className="card p-5 sm:p-5">
-        <h1 className="text-2xl font-semibold">Today&apos;s jobs</h1>
+        <div className="relative">
+          <label htmlFor="today-jobs-search" className="sr-only">Search today&apos;s jobs</label>
+          <input
+            id="today-jobs-search"
+            type="search"
+            className="field-input pr-12"
+            value={todayJobsSearch}
+            onChange={(event)=>setTodayJobsSearch(event.target.value)}
+            placeholder="Search today&apos;s jobs"
+          />
+          <Search className="pointer-events-none absolute right-4 top-4 text-[#57534E]" size={20} aria-hidden="true"/>
+        </div>
         {jobs.length === 0 ? (
           <div className="py-16 text-center">
             <Tractor className="mx-auto text-[#FDBA74]"/>
             <p className="mt-3 font-semibold">No jobs yet today</p>
           </div>
+        ) : visibleTodayJobs.length === 0 ? (
+          <div className="py-16 text-center">
+            <Search className="mx-auto text-[#FDBA74]" aria-hidden="true"/>
+            <p className="mt-3 font-semibold">No jobs found</p>
+          </div>
         ) : (
           <div className="mt-5 divide-y divide-[#E7E5E4]">
-            {jobs.map((job) => (
+            {visibleTodayJobs.map((job) => (
               <JobCardRow
                 key={job.id}
                 job={job}
@@ -491,7 +498,6 @@ export default function DriverPage() {
           payoutNumber={payoutNumber}
           status="Active"
         />
-        <button type="button" onClick={logout} className="tap-button mt-4 flex w-full max-w-xl items-center justify-center border border-[#B91C1C] px-5 text-[#B91C1C]">Log out</button>
       </>
     )}
   </main></div>

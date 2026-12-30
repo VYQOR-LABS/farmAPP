@@ -26,9 +26,9 @@ const farmers: T.Farmer[] = Array.from({ length: 24 }, (_, i) => ({
 }));
 
 const owners: T.Owner[] = [
-  { id: 'owner-1', name: 'James Mwangi', phone: '254711222333', nationalId: '30012345', payoutNumber: '254711222333', saccoId: 'sacco-1', status: 'APPROVED' },
-  { id: 'owner-2', name: 'Sarah Njeri', phone: '254722444555', nationalId: '30123456', payoutNumber: '254722444555', saccoId: 'sacco-1', status: 'APPROVED' },
-  { id: 'owner-3', name: 'Peter Otieno', phone: '254733555666', nationalId: '30234567', payoutNumber: '254733555666', saccoId: 'sacco-2', status: 'PENDING' },
+  { id: 'owner-1', name: 'James Mwangi', phone: '254711222333', nationalId: '30012345', payoutNumber: '254711222333', saccoId: 'sacco-1', status: 'APPROVED', accountStatus: 'ACTIVE' },
+  { id: 'owner-2', name: 'Sarah Njeri', phone: '254722444555', nationalId: '30123456', payoutNumber: '254722444555', saccoId: 'sacco-1', status: 'APPROVED', accountStatus: 'ACTIVE' },
+  { id: 'owner-3', name: 'Peter Otieno', phone: '254733555666', nationalId: '30234567', payoutNumber: '254733555666', saccoId: 'sacco-2', status: 'PENDING', accountStatus: 'PENDING' },
 ];
 
 const tractors: T.Tractor[] = [
@@ -75,7 +75,7 @@ export class MockFarmApiClient implements FarmApiClient {
     return { user: currentUser, sessionToken: 'mock-session' };
   }
   async registerSacco(request: T.SaccoRegistration): Promise<T.AuthResult> { await delay(); const phone = normalizePhone(request.phone); const sacco = { id: `sacco-${saccos.length + 1}`, name: request.name, registrationNumber: request.registrationNumber, contactPerson: request.contactPerson, phone, payoutNumber: normalizePhone(request.payoutNumber) }; saccos.push(sacco); currentUser = { id: sacco.id, role: 'SACCO', name: sacco.name, phone, saccoId: sacco.id }; return { user: currentUser, sessionToken: 'mock-session' }; }
-  async registerOwner(request: T.OwnerRegistration): Promise<T.AuthResult> { await delay(); const owner: T.Owner = { id: `owner-${owners.length + 1}`, name: request.name, phone: normalizePhone(request.phone), nationalId: request.nationalId, payoutNumber: normalizePhone(request.payoutNumber), saccoId: request.saccoId, status: 'PENDING' }; owners.push(owner); currentUser = { id: owner.id, role: 'TRACTOR_OWNER', name: owner.name, phone: owner.phone, ownerStatus: 'PENDING', ownerId: owner.id }; return { user: currentUser, sessionToken: 'mock-session' }; }
+  async registerOwner(request: T.OwnerRegistration): Promise<T.AuthResult> { await delay(); const owner: T.Owner = { id: `owner-${owners.length + 1}`, name: request.name, phone: normalizePhone(request.phone), nationalId: request.nationalId, payoutNumber: normalizePhone(request.payoutNumber), saccoId: request.saccoId, status: 'PENDING', accountStatus: 'PENDING' }; owners.push(owner); currentUser = { id: owner.id, role: 'TRACTOR_OWNER', name: owner.name, phone: owner.phone, ownerStatus: 'PENDING', ownerId: owner.id }; return { user: currentUser, sessionToken: 'mock-session' }; }
   async sendOneTimeCode(): Promise<{ sent: boolean }> { await delay(250); return { sent: true }; }
   async verifyOneTimeCode(request: T.VerifyCodeRequest): Promise<{ verified: boolean }> { await delay(250); return { verified: request.code === '123456' }; }
   async forgotPassword(): Promise<{ message: string }> { await delay(); return { message: 'If the account exists, a password reset code has been sent.' }; }
@@ -84,14 +84,109 @@ export class MockFarmApiClient implements FarmApiClient {
   async getCurrentUser(): Promise<T.User | null> { await delay(150); return currentUser; }
   async refreshSession(_refreshToken: string): Promise<T.AuthResult> { await delay(200); return { user: currentUser!, sessionToken: 'mock-session', accessToken: 'mock-session', refreshToken: 'mock-refresh', expiresIn: 900 }; }
   async logout(_refreshToken: string): Promise<{ loggedOut: boolean }> { currentUser = null; return { loggedOut: true }; }
-  async listSaccoFarmers(saccoId: string, search = ''): Promise<T.Farmer[]> { await delay(); return farmers.filter((f) => f.saccoId === saccoId && (`${f.name} ${f.phone}`).toLowerCase().includes(search.toLowerCase())); }
-  async registerFarmer(input: Omit<T.Farmer, 'id' | 'active'>): Promise<T.Farmer> { await delay(); const farmer = { ...input, id: `farmer-${farmers.length + 1}`, phone: normalizePhone(input.phone), active: true }; farmers.push(farmer); return farmer; }
-  async updateFarmer(id: string, input: Partial<T.Farmer>): Promise<T.Farmer> { await delay(); const i = farmers.findIndex((f) => f.id === id); farmers[i] = { ...farmers[i], ...input }; return farmers[i]; }
-  async deactivateFarmer(id: string): Promise<{ deactivated: boolean }> { await delay(); const farmer = farmers.find((f) => f.id === id); if (farmer) farmer.active = false; return { deactivated: true }; }
-  async listSaccoOwners(saccoId: string): Promise<T.Owner[]> { await delay(); return owners.filter((o) => o.saccoId === saccoId); }
-  async approveOwner(id: string): Promise<T.Owner> { await delay(); const owner = owners.find((o) => o.id === id)!; owner.status = 'APPROVED'; return owner; }
-  async rejectOwner(id: string): Promise<T.Owner> { await delay(); const owner = owners.find((o) => o.id === id)!; owner.status = 'REJECTED'; return owner; }
-  async suspendOwner(id: string): Promise<T.Owner> { await delay(); const owner = owners.find((o) => o.id === id)!; owner.status = 'SUSPENDED'; return owner; }
+  async listSaccoFarmers(saccoId: string, search = '', includeInactive = false): Promise<T.Farmer[]> {
+    await delay();
+    const query = search.trim().toLowerCase();
+    return farmers.filter((farmer) => farmer.saccoId === saccoId && (includeInactive || farmer.active) && `${farmer.name} ${farmer.phone}`.toLowerCase().includes(query));
+  }
+  async registerFarmer(input: Omit<T.Farmer, 'id' | 'active'>): Promise<T.Farmer> {
+    await delay();
+    const phone = normalizePhone(input.phone);
+    if (!input.name.trim()) throw mockApiError('Farmer name is required', 400);
+    if (!/^254[17]\d{8}$/.test(phone)) throw mockApiError('Invalid phone number', 400);
+    if (farmers.some((farmer) => farmer.phone === phone)) throw mockApiError('Mobile number already exists', 409);
+    if (input.nationalId && farmers.some((farmer) => farmer.nationalId === input.nationalId)) {
+      throw mockApiError('National ID already exists', 409);
+    }
+    let idNumber = farmers.length + 1;
+    while (farmers.some((farmer) => farmer.id === `farmer-${idNumber}`)) idNumber += 1;
+    const farmer: T.Farmer = { ...input, id: `farmer-${idNumber}`, phone, location: input.location ?? '', nationalId: input.nationalId ?? '', active: true };
+    farmers.push(farmer);
+    return farmer;
+  }
+  async updateFarmer(saccoId: string, id: string, input: T.FarmerUpdate): Promise<void> {
+    await delay();
+    const farmer = farmers.find((candidate) => candidate.id === id && candidate.saccoId === saccoId);
+    if (!farmer) throw mockApiError('Farmer not found', 404);
+    if (Object.keys(input).length === 0) throw mockApiError('No farmer fields were provided', 400);
+    const phone = input.phone === undefined ? undefined : normalizePhone(input.phone);
+    if (input.name !== undefined && !input.name.trim()) throw mockApiError('Farmer name is required', 400);
+    if (phone !== undefined && !/^254[17]\d{8}$/.test(phone)) throw mockApiError('Invalid phone number', 400);
+    if (phone && farmers.some((candidate) => candidate.id !== id && candidate.phone === phone)) {
+      throw mockApiError('Mobile number already exists', 409);
+    }
+    if (input.nationalId && farmers.some((candidate) => candidate.id !== id && candidate.nationalId === input.nationalId)) {
+      throw mockApiError('National ID already exists', 409);
+    }
+    if (input.name !== undefined) farmer.name = input.name;
+    if (phone !== undefined) farmer.phone = phone;
+    if (input.location !== undefined) {
+      if (input.location === null) delete farmer.location;
+      else farmer.location = input.location;
+    }
+    if (input.nationalId !== undefined) {
+      if (input.nationalId === null) delete farmer.nationalId;
+      else farmer.nationalId = input.nationalId;
+    }
+  }
+  async setFarmerStatus(saccoId: string, id: string, active: boolean): Promise<void> {
+    await delay();
+    const farmer = farmers.find((candidate) => candidate.id === id && candidate.saccoId === saccoId);
+    if (!farmer) throw mockApiError('Farmer not found', 404);
+    farmer.active = active;
+  }
+  async deleteFarmer(saccoId: string, id: string): Promise<{ deleted: boolean; id: string }> {
+    await delay();
+    const index = farmers.findIndex((farmer) => farmer.id === id && farmer.saccoId === saccoId);
+    if (index < 0) throw mockApiError('Farmer not found', 404);
+    if (jobs.some((job) => job.farmerId === id)) {
+      throw mockApiError('Farmer has job history and cannot be deleted; disable the farmer instead.', 409);
+    }
+    farmers.splice(index, 1);
+    return { deleted: true, id };
+  }
+  async listSaccoOwners(saccoId: string): Promise<T.Owner[]> { await delay(); return owners.filter((owner) => owner.saccoId === saccoId); }
+  async approveOwner(saccoId: string, id: string): Promise<T.Owner> {
+    await delay();
+    const owner = owners.find((candidate) => candidate.id === id && candidate.saccoId === saccoId);
+    if (!owner) throw mockApiError('Tractor owner not found', 404);
+    owner.status = 'APPROVED';
+    owner.accountStatus = 'ACTIVE';
+    return owner;
+  }
+  async rejectOwner(saccoId: string, id: string): Promise<T.Owner> {
+    await delay();
+    const owner = owners.find((candidate) => candidate.id === id && candidate.saccoId === saccoId);
+    if (!owner) throw mockApiError('Tractor owner not found', 404);
+    owner.status = 'REJECTED';
+    owner.accountStatus = 'SUSPENDED';
+    return owner;
+  }
+  async setOwnerStatus(saccoId: string, id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<T.Owner> {
+    await delay();
+    const owner = owners.find((candidate) => candidate.id === id && candidate.saccoId === saccoId);
+    if (!owner) throw mockApiError('Tractor owner not found', 404);
+    if (status === 'ACTIVE' && owner.status !== 'APPROVED') {
+      throw mockApiError('Only approved owners can be enabled', 400);
+    }
+    owner.accountStatus = status;
+    return owner;
+  }
+  async deleteSaccoOwner(saccoId: string, id: string): Promise<{ deleted: boolean; id: string }> {
+    await delay();
+    const index = owners.findIndex((owner) => owner.id === id && owner.saccoId === saccoId);
+    if (index < 0) throw mockApiError('Tractor owner not found', 404);
+    if (
+      tractors.some((tractor) => tractor.ownerId === id)
+      || drivers.some((driver) => driver.ownerId === id)
+      || jobs.some((job) => job.ownerId === id)
+      || currentUser?.ownerId === id
+    ) {
+      throw mockApiError('Owner has associated resources or history and cannot be deleted; disable the owner instead.', 409);
+    }
+    owners.splice(index, 1);
+    return { deleted: true, id };
+  }
   async listSaccoJobs(saccoId: string): Promise<T.Job[]> { await delay(); return jobs.filter((j) => j.saccoId === saccoId); }
   async getSaccoDashboard(saccoId: string): Promise<T.DashboardFigures> { await delay(); return { farmers: farmers.filter((f) => f.saccoId === saccoId && f.active).length, approvedOwners: owners.filter((o) => o.saccoId === saccoId && o.status === 'APPROVED').length, pendingOwners: owners.filter((o) => o.saccoId === saccoId && o.status === 'PENDING').length, jobsThisMonth: jobs.filter((j) => j.saccoId === saccoId).length, earningsThisMonth: jobs.filter((j) => j.saccoId === saccoId).reduce((sum, j) => sum + Math.round(j.acres * 100), 0) }; }
   async listOwnerTractors(ownerId: string): Promise<T.Tractor[]> { await delay(); return tractors.filter((t) => t.ownerId === ownerId); }
@@ -125,4 +220,8 @@ export class MockFarmApiClient implements FarmApiClient {
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   return digits.startsWith('254') ? digits : `254${digits.startsWith('0') ? digits.slice(1) : digits}`;
+}
+
+function mockApiError(message: string, status: number): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
 }

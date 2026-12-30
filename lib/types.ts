@@ -1,4 +1,6 @@
 export type Role = 'DRIVER' | 'SACCO' | 'TRACTOR_OWNER' | 'OWNER';
+export type OwnerApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type OwnerAccountStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED';
 export type OwnerStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type JobStatus = 'CREATED' | 'AWAITING_PAYMENT' | 'WAITING' | 'PAID' | 'SPLIT_COMPLETED' | 'FAILED';
 export type PayoutStatus = 'PENDING' | 'QUEUED' | 'PROCESSING' | 'SUBMITTED' | 'SUCCESSFUL' | 'FAILED' | 'TIMEOUT' | 'REQUIRES_REVIEW';
@@ -23,7 +25,11 @@ export interface User {
 
 export interface Sacco { id: string; name: string; registrationNumber: string; contactPerson: string; phone: string; payoutNumber: string }
 export interface Farmer { id: string; saccoId: string; name: string; phone: string; location?: string; nationalId?: string; active: boolean }
-export interface Owner { id: string; name: string; phone: string; nationalId: string; payoutNumber: string; saccoId: string; status: OwnerStatus }
+export type FarmerUpdate = Partial<Pick<Farmer, 'name' | 'phone'>> & {
+  location?: string | null;
+  nationalId?: string | null;
+};
+export interface Owner { id: string; name: string; phone: string; nationalId: string; payoutNumber: string; saccoId: string; status: OwnerApprovalStatus; accountStatus: OwnerAccountStatus }
 export interface Tractor { id: string; ownerId: string; registrationPlate: string; make: string; model: string; year: number; nickname: string; notes?: string; active: boolean }
 export interface Driver { id: string; ownerId: string; name: string; phone: string; email?: string; nationalId: string; licenceNumber: string; payoutNumber: string; tractorId?: string; active: boolean; mustChangePassword: boolean }
 
