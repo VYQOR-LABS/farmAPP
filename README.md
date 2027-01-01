@@ -1,6 +1,6 @@
-# PayAssure Farm
+# Mavuno
 
-A mobile-first Progressive Web App for Kenyan tractor work, farmer payments, and earnings splits. It is built with Next.js App Router, strict TypeScript, and Tailwind CSS.
+A mobile-first app by VYQOR Labs for Kenyan tractor work, farmer payments, and earnings splits. It is built with Next.js App Router, strict TypeScript, and Tailwind CSS.
 
 ## Run locally
 
@@ -69,5 +69,13 @@ Set `USE_MOCK_API=false` to select `HttpFarmApiClient`. The HTTP client is a stu
 
 ## Design
 
-Dark orange, warm cream, field photography, high-contrast text, and large mobile tap targets. The app includes a manifest, app icon, service worker, and offline fallback.
+Dark orange, warm cream, field photography, high-contrast text, and large mobile tap targets. The app includes an installable manifest, app icons, a production-only service worker, and an offline fallback. The worker only caches static icons, Next.js JavaScript/CSS/font assets, and its offline page. API, authentication, payment, event-stream, and role-dashboard requests remain network-only.
+
+## Brand assets
+
+The supplied lockup is `public/brand/mavuno-logo-full.png`. Run `npm run generate:brand-icons` to crop its icon and regenerate the favicon, Apple touch icon, and PWA icons in `public/icons`. PWA icons use the white V symbol in `public/brand/mavuno-symbol.svg` on burnt orange; the maskable versions keep the symbol inside the central 80% safe area. Rebuilds generate a unique service worker version automatically.
+
+## Install and test the PWA
+
+Installability requires HTTPS; `localhost` is also allowed for development. The **Install Mavuno** control is available in the profile for every role. In Android Chrome, use it to open the native install prompt, or choose **Install app** from the browser menu. On iPhone, open the site in Safari and follow the profile hint: tap **Share**, then **Add to Home Screen**. To test offline behavior, load the site once, then switch off the network and navigate to a public page; the offline page offers a Retry button. Payment, account, and role-dashboard endpoints are deliberately not available offline.
 # farmAPP

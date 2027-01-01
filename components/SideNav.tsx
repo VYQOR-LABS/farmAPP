@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { BriefcaseBusiness, ClipboardCheck, ChevronRight, LayoutDashboard, LogOut, Sprout, Tractor, UserRound, Users } from 'lucide-react';
+import BrandLockup from '@/components/BrandLockup';
 import { logoutToLogin } from '@/lib/api/browser';
 
 export default function SideNav({ role, name, activeTab, onNavigate }: { role: 'SACCO' | 'OWNER' | 'DRIVER'; name: string; activeTab?: string; onNavigate?: (tab: string) => void }) {
@@ -20,8 +21,7 @@ export default function SideNav({ role, name, activeTab, onNavigate }: { role: '
   return (
     <aside className="fixed inset-y-0 left-0 hidden h-dvh w-[248px] shrink-0 bg-[#431407] px-4 py-5 lg:flex lg:flex-col">
       <Link href={base} className="flex items-center gap-3 px-2 text-white">
-        <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-[#F97316] text-white"><Sprout size={25}/></span>
-        <span><b className="block text-base">PayAssure</b><span className="block text-sm text-[#FFEDD5]">Farm App</span></span>
+        <BrandLockup tone="light" size="compact" />
       </Link>
       <nav className="mt-10 space-y-2">
         {items.map(({tab,label,icon:Icon})=>{

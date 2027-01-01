@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Eye, EyeOff, Sprout, Tractor, Users, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Tractor, Users, ShieldCheck } from 'lucide-react';
+import BrandLockup from '@/components/BrandLockup';
 import { useToast } from '@/components/ToastProvider';
 import { apiFetch, clearClientSessionStorage, logoutAndStay } from '@/lib/api/browser';
 
@@ -97,14 +98,17 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-dvh bg-[#FFF8F1] lg:grid lg:grid-cols-2">
-      <section className="field-pattern hidden min-h-dvh flex-col justify-between p-12 text-white lg:flex">
-        <Link href="/" className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F97316]"><Sprout size={28}/></span><span><b className="block text-xl">PayAssure</b><span className="text-sm text-[#FFEDD5]">Farm App</span></span></Link>
+      <section className="field-image-register hidden min-h-dvh flex-col justify-between p-12 text-white lg:flex">
+        <Link href="/" className="flex items-center gap-3 self-center"><BrandLockup tone="light" size="large" /></Link>
         <div className="max-w-xl"><p className="mb-4 text-sm font-semibold uppercase text-[#FFEDD5]">From plowed acres to payment</p><h1 className="text-6xl font-semibold leading-[1.02]">Every acre accounted for.</h1><p className="mt-5 max-w-lg text-lg text-[#FFEDD5]">Simple field work, clear earnings, and fast farmer payments in one place.</p></div>
         <div className="flex gap-8 text-sm font-medium text-[#FFEDD5]"><span className="flex items-center gap-2"><Tractor size={18}/> Tractors</span><span className="flex items-center gap-2"><Users size={18}/> Saccos</span><span className="flex items-center gap-2"><ShieldCheck size={18}/> Secure</span></div>
       </section>
-      <section className="flex min-h-dvh items-center px-5 py-6 sm:px-10 lg:px-[6vw]"><div className="w-full max-w-[520px] lg:mx-auto">
-        <div className="mb-8 flex items-center gap-3 lg:hidden"><span className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F97316]"><Sprout size={28}/></span><div><b className="block">PayAssure</b><span className="text-sm text-[#57534E]">Farm App</span></div></div>
-        <p className="mb-2 text-sm font-semibold text-[#C2410C]">Welcome back</p><h2 className="text-page-title font-semibold leading-tight">Sign in to work</h2>
+      <section className="flex min-h-dvh items-center px-5 py-6 sm:px-10 lg:px-[6vw]"><div className="mx-auto w-full max-w-[520px] -translate-y-3 lg:translate-y-0">
+        <div className="mb-8 flex justify-center lg:hidden"><BrandLockup tone="dark" size="large" /></div>
+        <div className="text-center">
+          <p className="mb-2 text-sm font-semibold text-[#C2410C]">Welcome back</p>
+          <h2 className="text-page-title font-semibold leading-tight">Sign in to work</h2>
+        </div>
         <form onSubmit={submit} className="mt-8 space-y-5">
           <div>
             <label htmlFor="email" className="mb-2 block text-sm font-semibold">Email address</label>

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, KeyRound, Mail, Phone, ShieldCheck, UserRound, WalletCards } from 'lucide-react';
 import { apiFetch } from '@/lib/api/browser';
 import { useToast } from '@/components/ToastProvider';
+import InstallPrompt from '@/components/InstallPrompt';
 
 export default function AccountProfile({ name, username, role, email, phone, partyId, nationalId, payoutNumber, status }: { name: string; username?: string; role: string; email?: string; phone?: string; partyId?: string; nationalId?: string; payoutNumber?: string; status?: string }) {
   const displayName = name.trim() || role;
@@ -99,6 +100,7 @@ export default function AccountProfile({ name, username, role, email, phone, par
         </article>
         <aside className="card h-fit p-5"><p className="text-sm font-semibold text-[#57534E]">Account security</p><p className="mt-2 text-sm leading-6 text-[#57534E]">Use a strong password and sign in again after changing it.</p><button type="button" onClick={openPasswordModal} className="tap-button mt-5 flex w-full items-center justify-center gap-2 bg-[#C2410C] px-4 text-white"><KeyRound size={18}/>Change password</button></aside>
       </section>
+      <InstallPrompt />
       {passwordOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#431407]/50 p-4" role="dialog" aria-modal="true" aria-labelledby="change-password-title" onClick={closePasswordModal}>
           <div onClick={(event)=>event.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[16px] bg-white p-5">

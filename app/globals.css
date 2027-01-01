@@ -182,3 +182,21 @@ button[data-loading="true"]::after {
 }
 .field-input { width: 100%; min-height: 48px; border: 1.5px solid #D6D3D1; border-radius: 14px; background: white; padding: 10px 14px; color: var(--ink); }
 .field-input:focus { outline: 3px solid rgba(249,115,22,.18); border-color: #F97316; }
+@media (min-width: 64rem) and (max-height: 800px) {
+  .register-screen {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .register-screen > section { min-height: 0; }
+  .register-panel { padding-block: 0.5rem; }
+  .register-card { padding: 1rem; }
+  .register-card-heading { margin-bottom: 0.75rem; }
+  .register-card-heading > p { margin-bottom: 0.25rem; }
+  .register-progress { margin-bottom: 0.75rem; }
+  .register-progress-label { margin-bottom: 0.25rem; }
+  .register-field-label { margin-bottom: 0.25rem; }
+  .register-wizard-form .field-input { min-height: 44px; padding-block: 8px; }
+  .register-wizard-actions { gap: 0.5rem; padding-top: 0; }
+  .register-wizard-actions .tap-button { min-height: 44px; }
+}

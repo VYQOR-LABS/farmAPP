@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { Compass, LogIn, Home, Sprout } from 'lucide-react';
+import type { Metadata } from 'next';
+import { Compass, LogIn, Home } from 'lucide-react';
+import BrandLockup from '@/components/BrandLockup';
+
+export const metadata: Metadata = {
+  title: 'Page not found',
+};
 
 export default function NotFound() {
   return (
@@ -7,24 +13,22 @@ export default function NotFound() {
       <section className="relative hidden min-h-dvh overflow-hidden bg-[#431407] lg:block">
         <div className="field-pattern absolute inset-0 opacity-55" />
         <div className="relative flex min-h-dvh flex-col justify-between p-12 text-white">
-          <Link href="/" className="flex w-fit items-center gap-3">
-            <span className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F97316]"><Sprout size={28} /></span>
-            <span><b className="block text-xl">PayAssure</b><span className="block text-sm text-[#FFEDD5]">Farm App</span></span>
+          <Link href="/" className="flex w-fit items-center gap-3 self-center">
+            <BrandLockup tone="light" size="large" />
           </Link>
           <div className="max-w-lg">
             <p className="mb-4 text-sm font-semibold uppercase text-[#FDBA74]">A path outside the field</p>
             <h1 className="text-6xl font-semibold leading-[1.02]">Let&apos;s get you back to work.</h1>
             <p className="mt-5 max-w-md text-lg text-[#FFEDD5]">This page is not available, moved, or not part of your current workspace.</p>
           </div>
-          <p className="text-sm font-medium text-[#FFEDD5]">PayAssure Farm</p>
+          <p className="text-sm font-medium text-[#FFEDD5]">Mavuno</p>
         </div>
       </section>
 
       <section className="flex min-h-dvh items-center justify-center px-5 py-6 sm:px-10">
         <div className="w-full max-w-[520px]">
-          <Link href="/" className="mb-10 flex items-center gap-3 lg:hidden">
-            <span className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F97316] text-white"><Sprout size={28} /></span>
-            <span><b className="block text-lg">PayAssure</b><span className="block text-sm text-[#57534E]">Farm App</span></span>
+          <Link href="/" className="mb-10 flex justify-center lg:hidden">
+            <BrandLockup tone="dark" size="large" />
           </Link>
 
           <div className="relative mb-7 grid h-24 w-24 place-items-center rounded-[24px] border border-[#FDBA74] bg-[#FFEDD5] text-[#C2410C]">

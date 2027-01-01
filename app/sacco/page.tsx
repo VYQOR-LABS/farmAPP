@@ -12,6 +12,7 @@ import { apiFetch, logoutToLogin } from '@/lib/api/browser';
 import { StatusBadge } from '@/components/ui';
 import JobCardRow from '@/components/JobCardRow';
 import type { DashboardFigures, Farmer, Job, Owner, Tractor } from '@/lib/types';
+import { formatKenyanPhoneNumber, getKenyanPhoneNumberError, KENYAN_PHONE_ERROR } from '@/lib/phone-number';
 
 type SaccoTab = 'overview' | 'farmers' | 'owners' | 'jobs' | 'profile';
 
@@ -35,6 +36,7 @@ export default function SaccoPage() {
   const [farmerEditMode, setFarmerEditMode] = useState(false);
   const [farmerActionLoading, setFarmerActionLoading] = useState(false);
   const [farmerEditForm, setFarmerEditForm] = useState({ name: '', phone: '', location: '', nationalId: '' });
+  const [farmerEditPhoneError, setFarmerEditPhoneError] = useState('');
   const [selectedOwner, setSelectedOwner] = useState<Owner | null>(null);
   const [ownerActionLoading, setOwnerActionLoading] = useState(false);
   const [ownerTractors, setOwnerTractors] = useState<Tractor[]>([]);
@@ -45,6 +47,7 @@ export default function SaccoPage() {
   const [registerFarmerOpen, setRegisterFarmerOpen] = useState(false);
   const [farmerSubmitting, setFarmerSubmitting] = useState(false);
   const [farmerForm, setFarmerForm] = useState({ name:'', phone:'', location:'', nationalId:'' });
+  const [farmerPhoneError, setFarmerPhoneError] = useState('');
 
   useEffect(() => {
     const syncTab = () => {
@@ -64,6 +67,7 @@ export default function SaccoPage() {
   }, []);
 
   function openRegisterFarmer() {
+    setFarmerPhoneError('');
     setTab('farmers'); setRegisterFarmerOpen(true);
     const params = new URLSearchParams(window.location.search);
     params.set('tab','farmers'); params.set('modal','register-farmer'); params.set('open','true');
@@ -72,19 +76,25 @@ export default function SaccoPage() {
 
   function closeRegisterFarmer() {
     setRegisterFarmerOpen(false);
+    setFarmerPhoneError('');
     const params = new URLSearchParams(window.location.search);
     params.delete('modal'); params.delete('open'); params.delete('id');
     window.history.pushState({ tab }, '', `${window.location.pathname}?${params.toString()}`);
   }
 
   async function submitFarmer(event: React.FormEvent) {
-    event.preventDefault(); setFarmerSubmitting(true);
+    event.preventDefault();
+    const formattedPhone = formatKenyanPhoneNumber(farmerForm.phone);
+    setFarmerPhoneError(formattedPhone ? '' : KENYAN_PHONE_ERROR);
+    if (!formattedPhone) return;
+    setFarmerSubmitting(true);
     try {
-      const response = await apiFetch('/api/sacco/farmers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(farmerForm)});
+      const response = await apiFetch('/api/sacco/farmers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...farmerForm, phone: formattedPhone })});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not register farmer');
       closeRegisterFarmer(); setReload((value)=>value+1); toast('Farmer registered successfully','success');
       setFarmerForm({ name:'', phone:'', location:'', nationalId:'' });
+      setFarmerPhoneError('');
     } catch (caught) { toast(caught instanceof Error?caught.message:'Could not register farmer','error'); }
     finally { setFarmerSubmitting(false); }
   }
@@ -255,10 +265,12 @@ export default function SaccoPage() {
   function closeFarmer() {
     setSelectedFarmer(null);
     setFarmerEditMode(false);
+    setFarmerEditPhoneError('');
   }
 
   function openFarmer(farmer: Farmer) {
     setSelectedFarmer(farmer);
+    setFarmerEditPhoneError('');
     setFarmerEditForm({
       name: farmer.name,
       phone: farmer.phone,
@@ -271,6 +283,9 @@ export default function SaccoPage() {
   async function saveFarmer(event: React.FormEvent) {
     event.preventDefault();
     if (!selectedFarmer) return;
+    const formattedPhone = formatKenyanPhoneNumber(farmerEditForm.phone);
+    setFarmerEditPhoneError(formattedPhone ? '' : KENYAN_PHONE_ERROR);
+    if (!formattedPhone) return;
     setFarmerActionLoading(true);
     try {
       const response = await apiFetch(`/api/sacco/farmers/${encodeURIComponent(selectedFarmer.id)}`, {
@@ -278,7 +293,7 @@ export default function SaccoPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: farmerEditForm.name.trim(),
-          phone: farmerEditForm.phone.trim(),
+          phone: formattedPhone,
           location: farmerEditForm.location.trim() || null,
           nationalId: farmerEditForm.nationalId.trim() || null,
         }),
@@ -488,10 +503,23 @@ export default function SaccoPage() {
               Full name
               <input required className="field-input mt-2" value={farmerEditForm.name} onChange={(event)=>setFarmerEditForm((value)=>({...value,name:event.target.value}))}/>
             </label>
-            <label className="text-sm font-semibold">
-              Phone
-              <input required type="tel" className="field-input mt-2" value={farmerEditForm.phone} onChange={(event)=>setFarmerEditForm((value)=>({...value,phone:event.target.value}))}/>
-            </label>
+            <div>
+              <label htmlFor="farmer-edit-phone" className="text-sm font-semibold">Phone</label>
+              <input
+                id="farmer-edit-phone"
+                required
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                className="field-input mt-2"
+                value={farmerEditForm.phone}
+                onChange={(event)=>{const phone=event.target.value;setFarmerEditForm((value)=>({...value,phone}));setFarmerEditPhoneError((current)=>current?getKenyanPhoneNumberError(phone):'');}}
+                onBlur={()=>setFarmerEditPhoneError(getKenyanPhoneNumberError(farmerEditForm.phone))}
+                aria-invalid={Boolean(farmerEditPhoneError)}
+                aria-describedby={farmerEditPhoneError?'farmer-edit-phone-error':undefined}
+              />
+              {farmerEditPhoneError&&<p id="farmer-edit-phone-error" role="alert" className="mt-1 text-xs font-medium text-red-800">{farmerEditPhoneError}</p>}
+            </div>
             <label className="text-sm font-semibold">
               Location
               <input className="field-input mt-2" value={farmerEditForm.location} onChange={(event)=>setFarmerEditForm((value)=>({...value,location:event.target.value}))}/>
@@ -589,6 +617,27 @@ export default function SaccoPage() {
       </div>
     </div>
   )}
-  {registerFarmerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-[#431407]/50 p-0 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="register-farmer-title" onClick={closeRegisterFarmer}><div onClick={(event)=>event.stopPropagation()} className="w-full max-w-lg rounded-t-[16px] bg-white p-5 sm:rounded-[16px]"><p className="text-sm font-semibold text-[#9A3412]">Farmer details</p><h2 id="register-farmer-title" className="mt-1 text-xl font-semibold">Register farmer</h2><form onSubmit={submitFarmer} className="mt-5 grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Full name<input required className="field-input mt-2" value={farmerForm.name} onChange={(event)=>setFarmerForm((value)=>({...value,name:event.target.value}))} placeholder="Mary Farmer"/></label><label className="text-sm font-semibold">Phone<input required className="field-input mt-2" value={farmerForm.phone} onChange={(event)=>setFarmerForm((value)=>({...value,phone:event.target.value}))} placeholder="254700000004"/></label><label className="text-sm font-semibold">Location<input className="field-input mt-2" value={farmerForm.location} onChange={(event)=>setFarmerForm((value)=>({...value,location:event.target.value}))} placeholder="Nakuru"/></label><label className="text-sm font-semibold">National ID<input className="field-input mt-2" value={farmerForm.nationalId} onChange={(event)=>setFarmerForm((value)=>({...value,nationalId:event.target.value}))} placeholder="12345678"/></label><div className="grid grid-cols-2 gap-3 sm:col-span-2"><button type="button" onClick={closeRegisterFarmer} className="tap-button border border-[#D6D3D1] bg-white">Cancel</button><button disabled={farmerSubmitting||!farmerForm.name||!farmerForm.phone} className="tap-button bg-[#C2410C] text-white disabled:opacity-50">{farmerSubmitting?'Registering...':'Register farmer'}</button></div></form></div></div>}
+  {registerFarmerOpen && (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#431407]/50 p-0 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="register-farmer-title" onClick={closeRegisterFarmer}>
+      <div onClick={(event)=>event.stopPropagation()} className="w-full max-w-lg rounded-t-[16px] bg-white p-5 sm:rounded-[16px]">
+        <p className="text-sm font-semibold text-[#9A3412]">Farmer details</p>
+        <h2 id="register-farmer-title" className="mt-1 text-xl font-semibold">Register farmer</h2>
+        <form onSubmit={submitFarmer} className="mt-5 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold">Full name<input required className="field-input mt-2" value={farmerForm.name} onChange={(event)=>setFarmerForm((value)=>({...value,name:event.target.value}))} placeholder="Mary Farmer"/></label>
+          <div>
+            <label htmlFor="farmer-phone" className="text-sm font-semibold">Phone</label>
+            <input id="farmer-phone" required type="tel" inputMode="tel" autoComplete="tel" className="field-input mt-2" value={farmerForm.phone} onChange={(event)=>{const phone=event.target.value;setFarmerForm((value)=>({...value,phone}));setFarmerPhoneError((current)=>current?getKenyanPhoneNumberError(phone):'');}} onBlur={()=>setFarmerPhoneError(getKenyanPhoneNumberError(farmerForm.phone))} aria-invalid={Boolean(farmerPhoneError)} aria-describedby={farmerPhoneError?'farmer-phone-error':undefined} placeholder="0712345678"/>
+            {farmerPhoneError&&<p id="farmer-phone-error" role="alert" className="mt-1 text-xs font-medium text-red-800">{farmerPhoneError}</p>}
+          </div>
+          <label className="text-sm font-semibold">Location<input className="field-input mt-2" value={farmerForm.location} onChange={(event)=>setFarmerForm((value)=>({...value,location:event.target.value}))} placeholder="Nakuru"/></label>
+          <label className="text-sm font-semibold">National ID<input className="field-input mt-2" value={farmerForm.nationalId} onChange={(event)=>setFarmerForm((value)=>({...value,nationalId:event.target.value}))} placeholder="12345678"/></label>
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+            <button type="button" onClick={closeRegisterFarmer} className="tap-button border border-[#D6D3D1] bg-white">Cancel</button>
+            <button disabled={farmerSubmitting||!farmerForm.name||!farmerForm.phone} className="tap-button bg-[#C2410C] text-white disabled:opacity-50">{farmerSubmitting?'Registering...':'Register farmer'}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )}
   </main></div><BottomTabBar role="SACCO" activeTab={tab} onNavigate={(value)=>navigateTab(value as SaccoTab)} /></div>;
 }

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { requireKenyanPhoneNumber } from '../phone-number';
 import type * as T from '../types';
 import type { FarmApiClient } from './client';
 
@@ -75,9 +76,9 @@ async function responseJson(response: Response): Promise<unknown> {
 function decodeUser(accessToken: string, role: T.Role): T.User {
   try {
     const payload = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64').toString('utf8')) as { sub?: string; email?: string; role?: string };
-    return { id: payload.sub || 'api-user', role, name: payload.email || 'PayAssure user', phone: '' };
+    return { id: payload.sub || 'api-user', role, name: payload.email || 'Mavuno user', phone: '' };
   } catch {
-    return { id: 'api-user', role, name: 'PayAssure user', phone: '' };
+    return { id: 'api-user', role, name: 'Mavuno user', phone: '' };
   }
 }
 
@@ -121,14 +122,18 @@ export class HttpFarmApiClient implements FarmApiClient {
     return { accessToken: body.accessToken, refreshToken: body.refreshToken, expiresIn: body.expiresIn, refreshExpiresIn: body.refreshExpiresIn, sessionToken: body.accessToken, user };
   }
   async registerSacco(request: T.SaccoRegistration): Promise<T.AuthResult> {
+    const phone = requireKenyanPhoneNumber(request.phone);
+    requireKenyanPhoneNumber(request.payoutNumber);
     const response = await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ username: request.contactPerson || request.name, email: request.email, password: request.password }) });
     const body = await responseJson(response) as { id: string; username: string; email: string; role: 'USER' };
-    return { sessionToken: '', accessToken: '', refreshToken: '', expiresIn: 0, user: { id: body.id, role: 'SACCO', name: request.name, phone: request.phone, status: 'active', home: 'sacco', partyId: body.id } };
+    return { sessionToken: '', accessToken: '', refreshToken: '', expiresIn: 0, user: { id: body.id, role: 'SACCO', name: request.name, phone, status: 'active', home: 'sacco', partyId: body.id } };
   }
   async registerOwner(request: T.OwnerRegistration): Promise<T.AuthResult> {
+    const phone = requireKenyanPhoneNumber(request.phone);
+    const payoutNumber = requireKenyanPhoneNumber(request.payoutNumber);
     const authResponse = await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ username: request.name, email: request.email, password: request.password }) });
     await responseJson(authResponse);
-    const partyResponse = await apiFetch('/parties/owners', { method: 'POST', body: JSON.stringify({ name: request.name, phone: request.phone, mpesaPayoutNumber: request.payoutNumber }) });
+    const partyResponse = await apiFetch('/parties/owners', { method: 'POST', body: JSON.stringify({ name: request.name, phone, mpesaPayoutNumber: payoutNumber }) });
     const party = await responseJson(partyResponse) as { id: string; name: string; phone: string };
     return { sessionToken: '', accessToken: '', refreshToken: '', expiresIn: 0, user: { id: party.id, role: 'TRACTOR_OWNER', name: party.name, phone: party.phone, status: 'pending', home: 'pending', ownerStatus: 'PENDING', ownerId: party.id, partyId: party.id } };
   }
@@ -189,9 +194,10 @@ export class HttpFarmApiClient implements FarmApiClient {
     return body.map((farmer) => ({ id: farmer.id, saccoId: farmer.saccoId, name: farmer.name, phone: farmer.phone, location: farmer.location, nationalId: farmer.nationalId, active: farmer.active }));
   }
   async registerFarmer(input: Omit<T.Farmer, 'id' | 'active'>): Promise<T.Farmer> {
+    const phone = requireKenyanPhoneNumber(input.phone);
     const response = await apiFetch(`/saccos/${encodeURIComponent(input.saccoId)}/farmers`, {
       method: 'POST',
-      body: JSON.stringify({ name: input.name, phone: input.phone, location: input.location, nationalId: input.nationalId }),
+      body: JSON.stringify({ name: input.name, phone, location: input.location, nationalId: input.nationalId }),
     });
     const body = await responseJson(response) as { id: string; name?: string; phone?: string; saccoId?: string; location?: string | null; nationalId?: string | null; active?: boolean };
     if (!body.id) throw new Error('Farmer API did not return the created farmer ID.');
@@ -199,16 +205,20 @@ export class HttpFarmApiClient implements FarmApiClient {
       id: body.id,
       saccoId: body.saccoId ?? input.saccoId,
       name: body.name ?? input.name,
-      phone: body.phone ?? input.phone,
+      phone: body.phone ?? phone,
       location: body.location ?? input.location,
       nationalId: body.nationalId ?? input.nationalId,
       active: body.active ?? true,
     };
   }
   async updateFarmer(saccoId: string, id: string, input: T.FarmerUpdate): Promise<void> {
+    const updates = {
+      ...input,
+      ...(input.phone !== undefined ? { phone: requireKenyanPhoneNumber(input.phone) } : {}),
+    };
     const response = await apiFetch(`/saccos/${encodeURIComponent(saccoId)}/farmers/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(input),
+      body: JSON.stringify(updates),
     });
     await responseJson(response);
   }
@@ -336,13 +346,15 @@ export class HttpFarmApiClient implements FarmApiClient {
   }
   async createDriver(input: Omit<T.Driver, 'id' | 'active' | 'mustChangePassword'> & { email: string }): Promise<T.Driver> {
     const ownerId = input.ownerId;
+    const phone = requireKenyanPhoneNumber(input.phone);
+    const payoutNumber = requireKenyanPhoneNumber(input.payoutNumber);
     const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers`, {
       method: 'POST',
       body: JSON.stringify({
         name: input.name,
-        phone: input.phone,
+        phone,
         email: input.email,
-        payoutNumber: input.payoutNumber,
+        payoutNumber,
         nationalId: input.nationalId,
         licenceNumber: input.licenceNumber,
       }),
@@ -352,26 +364,28 @@ export class HttpFarmApiClient implements FarmApiClient {
       id: body.id,
       ownerId: body.ownerId ?? ownerId,
       name: body.name,
-      phone: body.phone,
+      phone: body.phone ?? phone,
       email: body.email ?? input.email,
       nationalId: body.nationalId ?? input.nationalId,
       licenceNumber: body.licenceNumber ?? input.licenceNumber,
-      payoutNumber: body.payoutNumber ?? input.payoutNumber,
+      payoutNumber: body.payoutNumber ?? payoutNumber,
       tractorId: body.tractorId ?? undefined,
       active: body.active ?? true,
       mustChangePassword: body.mustChangePassword ?? true,
     };
   }
   async updateDriver(ownerId: string, id: string, input: Partial<T.Driver>): Promise<T.Driver> {
+    const phone = input.phone === undefined ? undefined : requireKenyanPhoneNumber(input.phone);
+    const payoutNumber = input.payoutNumber === undefined ? undefined : requireKenyanPhoneNumber(input.payoutNumber);
     const response = await apiFetch(`/owners/${encodeURIComponent(ownerId)}/drivers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({
       ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(phone !== undefined ? { phone } : {}),
       ...(input.nationalId !== undefined ? { nationalId: input.nationalId } : {}),
       ...(input.licenceNumber !== undefined ? { licenceNumber: input.licenceNumber } : {}),
-      ...(input.payoutNumber !== undefined ? { payoutNumber: input.payoutNumber } : {}),
+      ...(payoutNumber !== undefined ? { payoutNumber } : {}),
     }) });
     const body = await responseJson(response) as { id: string; ownerId?: string; name: string; phone: string; email?: string; nationalId?: string; licenceNumber?: string; payoutNumber?: string; tractorId?: string | null; active?: boolean; mustChangePassword?: boolean };
-    return { id: body.id, ownerId: body.ownerId ?? ownerId, name: body.name, phone: body.phone, email: body.email ?? input.email, nationalId: body.nationalId ?? input.nationalId ?? '', licenceNumber: body.licenceNumber ?? input.licenceNumber ?? '', payoutNumber: body.payoutNumber ?? input.payoutNumber ?? '', tractorId: body.tractorId ?? input.tractorId, active: body.active ?? input.active ?? true, mustChangePassword: body.mustChangePassword ?? false };
+    return { id: body.id, ownerId: body.ownerId ?? ownerId, name: body.name, phone: body.phone ?? phone ?? '', email: body.email ?? input.email, nationalId: body.nationalId ?? input.nationalId ?? '', licenceNumber: body.licenceNumber ?? input.licenceNumber ?? '', payoutNumber: body.payoutNumber ?? payoutNumber ?? '', tractorId: body.tractorId ?? input.tractorId, active: body.active ?? input.active ?? true, mustChangePassword: body.mustChangePassword ?? false };
   }
   async deactivateDriver(ownerId: string, id: string): Promise<{ deactivated: boolean }> {
     await this.setDriverStatus(ownerId, id, 'SUSPENDED');
@@ -429,8 +443,9 @@ export class HttpFarmApiClient implements FarmApiClient {
   }
   async createAndPromptJob(input: { driverId: string; tractorId: string; farmerPhone: string; acres: number; idempotencyKey?: string }): Promise<T.CreateJobPaymentResult> {
     if (!Number.isInteger(input.acres) || input.acres <= 0) throw new Error('Acres must be a positive integer');
+    const farmerPhone = requireKenyanPhoneNumber(input.farmerPhone);
     const idempotencyKey = input.idempotencyKey || randomUUID();
-    const response = await apiFetch('/jobs', { method: 'POST', headers: { 'X-PayAssure-Idempotency-Key': idempotencyKey }, body: JSON.stringify({ driverId: input.driverId, tractorId: input.tractorId, farmerPhone: input.farmerPhone, acres: input.acres, idempotencyKey }) });
+    const response = await apiFetch('/jobs', { method: 'POST', headers: { 'X-PayAssure-Idempotency-Key': idempotencyKey }, body: JSON.stringify({ driverId: input.driverId, tractorId: input.tractorId, farmerPhone, acres: input.acres, idempotencyKey }) });
     const body = await responseJson(response) as { jobId: string; paymentId: string; total: number; status: T.PaymentStatus };
     if (!body.paymentId) throw new Error('The payment could not be started because no payment ID was returned.');
     return { job: mapApiJob(body), jobId: body.jobId, paymentId: body.paymentId, total: body.total, status: body.status };

@@ -15,7 +15,7 @@ export const PAYMENT_STEP_LABELS = {
   },
   payout: {
     waiting: 'Payout starts after payment',
-    active: 'PayAssure is sending the payout',
+    active: 'Payout in progress',
     done: 'Payout sent',
     failed: 'Payout failed',
     skipped: 'Payout did not start',

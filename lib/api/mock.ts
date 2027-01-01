@@ -1,4 +1,5 @@
 import { calculateSplit } from '../split';
+import { requireKenyanPhoneNumber } from '../phone-number';
 import type * as T from '../types';
 import type { FarmApiClient } from './client';
 
@@ -218,8 +219,7 @@ export class MockFarmApiClient implements FarmApiClient {
 }
 
 function normalizePhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  return digits.startsWith('254') ? digits : `254${digits.startsWith('0') ? digits.slice(1) : digits}`;
+  return requireKenyanPhoneNumber(phone);
 }
 
 function mockApiError(message: string, status: number): Error & { status: number } {

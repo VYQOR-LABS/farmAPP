@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+
 export default function AppHeader({
   title,
   actionLabel,
@@ -13,6 +15,10 @@ export default function AppHeader({
   mobileSecondaryLabel?: string;
   onMobileSecondaryAction?: () => void;
 }) {
+  useEffect(() => {
+    document.title = `${title} | Mavuno`;
+  }, [title]);
+
   return (
     <header className="sticky top-0 z-20 border-b border-[#E7E5E4] bg-white px-4 py-3 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-10 max-w-none items-center justify-between gap-3">

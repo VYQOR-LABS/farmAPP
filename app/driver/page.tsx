@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/ui';
 import AccountProfile from '@/components/AccountProfile';
 import { formatMoney } from '@/lib/split';
 import { apiFetch, logoutToLogin } from '@/lib/api/browser';
+import { formatKenyanPhoneNumber, getKenyanPhoneNumberError, KENYAN_PHONE_ERROR } from '@/lib/phone-number';
 import { usePaymentStatus } from '@/hooks/usePaymentStatus';
 import PaymentStatusModal from '@/components/PaymentStatusModal';
 import JobCardRow from '@/components/JobCardRow';
@@ -224,18 +225,18 @@ export default function DriverPage() {
   async function submitJob() {
     if (submitting) return;
     const overridePhone = promptPhone.trim();
-    if (overridePhone) {
-      const digits = overridePhone.replace(/[^\d]/g, '');
-      if (!/^\+?\d{9,15}$/.test(overridePhone.replace(/[\s()-]/g, '')) || digits.length < 9 || digits.length > 15) {
-        setPromptPhoneError('Enter a valid mobile number, or leave this blank to use the registered number.');
-        return;
-      }
-    }
-    const farmerPhone = overridePhone || chosenFarmer?.phone;
-    if (!farmerPhone) {
-      toast('Choose a farmer before prompting payment', 'error');
+    const formattedOverridePhone = overridePhone ? formatKenyanPhoneNumber(overridePhone) : null;
+    if (overridePhone && !formattedOverridePhone) {
+      setPromptPhoneError(KENYAN_PHONE_ERROR);
       return;
     }
+    const farmerPhone = formattedOverridePhone ?? (chosenFarmer ? formatKenyanPhoneNumber(chosenFarmer.phone) : null);
+    if (!farmerPhone) {
+      if (chosenFarmer) setPromptPhoneError(KENYAN_PHONE_ERROR);
+      else toast('Choose a farmer before prompting payment', 'error');
+      return;
+    }
+    setPromptPhoneError('');
     setStatusPhone(farmerPhone);
     window.sessionStorage.setItem('payassure.pending-payment-phone', farmerPhone);
     setStatusAmount(total);
@@ -554,10 +555,10 @@ export default function DriverPage() {
                     ['Driver', selectedJob.split.driver],
                     ['Sacco', selectedJob.split.sacco],
                     ['Aggregator', selectedJob.split.aggregator],
-                    ['PayAssure', selectedJob.split.payAssure],
+                    ['Payments by PayAssure', selectedJob.split.payAssure],
                   ].map(([label, amount]) => (
                     <div key={String(label)} className="flex justify-between gap-2 rounded-[8px] bg-[#F5F5F4] px-3 py-2">
-                      <span className="text-[#57534E]">{label}</span>
+                      <span className={label === 'Payments by PayAssure' ? 'text-[11px] leading-4 text-[#57534E]' : 'text-[#57534E]'}>{label}</span>
                       <b>{formatMoney(Number(amount))}</b>
                     </div>
                   ))}
@@ -634,7 +635,9 @@ export default function DriverPage() {
               className="field-input"
               value={promptPhone}
               onChange={(event)=>{setPromptPhone(event.target.value); if (promptPhoneError) setPromptPhoneError('');}}
+              onBlur={()=>setPromptPhoneError(getKenyanPhoneNumberError(promptPhone))}
               placeholder={chosenFarmer?.phone || 'e.g. 254712345678'}
+              aria-invalid={Boolean(promptPhoneError)}
               aria-describedby="prompt-phone-help"
             />
             <p id="prompt-phone-help" className={`mt-2 text-sm ${promptPhoneError ? 'font-semibold text-[#B91C1C]' : 'text-[#57534E]'}`}>

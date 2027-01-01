@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#C2410C">
+    <title>Offline | Mavuno</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; background: #FFF8F1; color: #1C1917; }
+      body { display: grid; min-height: 100vh; margin: 0; place-items: center; padding: 1.5rem; box-sizing: border-box; }
+      main { width: min(100%, 28rem); }
+      p { color: #57534E; line-height: 1.6; }
+      button { min-height: 2.75rem; border: 0; border-radius: .75rem; padding: 0 1.25rem; background: #C2410C; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You are offline</h1>
+      <p>You are offline. Mavuno needs internet to book jobs and process payments.</p>
+      <button type="button" id="retry">Retry</button>
+    </main>
+    <script>
+      document.getElementById('retry').addEventListener('click', () => window.location.reload());
+    </script>
+  </body>
+</html>
